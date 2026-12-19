@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Your book bag · {{ config.STORE_NAME }}{% endblock %}
+{% block content %}
+
+<div class="catalog-head">
+  <div>
+    <p class="eyebrow">Your selection</p>
+    <h1 class="page-title">Your book bag.</h1>
+    <p class="catalog-lead">{% if items %}{{ count_str(cart_summary.count, 'title') }} · {% endif %}{{ t("Free delivery on orders over {0}.").replace("{0}", money_cur(cart_summary.threshold)) }}</p>
+  </div>
+</div>
+
+{% if items %}
+<div class="bag-layout mt-2">
+  <div>
+    <div class="bag-head">
+      <span>{{ t("Title") }}</span>
+      <span>{{ t("Quantity") }}</span>
+      <span>{{ t("Line total") }}</span>
+      <span></span>
+    </div>
+    {% for item in items %}
+    <div class="bag-line">
+      <a class="bag-line-cover" href="{{ url_for('main.book_detail', book_id=item.book.id) }}" aria-label="{{ item.book.title }}">
+        {% if item.book.cover_url %}<img src="{{ item.book.cover_url }}" alt="{{ item.book.title }}">{% endif %}
+      </a>
+      <div class="bag-line-body">
+        <a class="bag-line-title" href="{{ url_for('main.book_detail', book_id=item.book.id) }}">{{ item.book.title }}</a>
+        <p class="bag-line-author">{{ item.book.author }}</p>
+        <p class="bag-line-unit"><b>{{ money_cur(item.book.price) }}</b> {{ t("each") }}</p>
+      </div>
+      <div class="bag-qty">
+        <div class="qty-control">
+          <form method="post" action="{{ url_for('main.cart_line', book_id=item.book.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="dec">
+            <button type="submit" aria-label="{{ t('Remove one copy') }}">−</button>
+          </form>
+          <span aria-live="polite">{{ item.quantity }}</span>
+          <form method="post" action="{{ url_for('main.cart_line', book_id=item.book.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="inc">
+            <button type="submit" aria-label="{{ t('Add one more copy') }}" {% if item.quantity >= item.book.stock %}disabled{% endif %}>+</button>
+          </form>
+        </div>
+      </div>
+      <div class="bag-line-total">{{ money_cur(item.line_total) }}</div>
+      <form method="post" action="{{ url_for('main.cart_line', book_id=item.book.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="remove">
+        <button class="bag-remove" type="submit" aria-label="{{ t('Remove') }} {{ item.book.title }}">{{ t("Remove") }}</button>
+      </form>
+    </div>
+    {% endfor %}
+    <div class="bag-foot">
+      <a class="btn btn-ghost" href="{{ url_for('main.books') }}">← {{ t("Continue browsing") }}</a>
+      <p class="bag-note">{{ t("Stock is held for you until you confirm the order.") }}</p>
+    </div>
+  </div>
+
+  <aside class="bag-summary">
+    <h2>{{ t("Summary") }}</h2>
+    <p class="bag-count-line">{{ count_str(cart_summary.count, 'title') }}</p>
+    <div class="bag-sum"><span>{{ t("Subtotal") }}</span><strong class="bag-sum-amount">{{ money_cur(subtotal) }}</strong></div>
+    <div class="bag-sum"><span>{{ t("Delivery") }}</span><strong class="bag-sum-amount">{% if cart_summary.free_delivery %}{{ t("Free") }}{% else %}{{ t("Calculated at checkout") }}{% endif %}</strong></div>
+    <div class="bag-sum bag-sum--total"><span>{{ t("Total") }}</span><strong class="bag-sum-amount">{{ money_cur(subtotal) }}</strong></div>
+    <div class="bag-meter ship-meter {% if cart_summary.free_delivery %}is-free{% endif %}">
+      <p>
+        {% if cart_summary.free_delivery %}{{ t("Free delivery unlocked.") }}
+        {% else %}{{ t("Add {0} more for free delivery.").replace("{0}", money_cur(cart_summary.remaining)) }}{% endif %}
+      </p>
+      <div class="ship-track"><div class="ship-fill" style="width: {{ cart_summary.progress }}%"></div></div>
+    </div>
+    <a class="btn btn-wine" href="{{ url_for('main.checkout') }}">{{ t("Continue to checkout") }}</a>
+    <ul class="bag-assure">
+      <li>{{ t("Cash on Delivery · pay the courier when your books arrive.") }}</li>
+      <li>{{ t("Delivered across all 27 governorates.") }}</li>
+      <li>{{ t("Returns within 14 days of delivery.") }}</li>
+    </ul>
+  </aside>
+</div>
+{% else %}
+<div class="bag-empty">
+  <div class="bag-empty-art">
+    {% for pick in picks[:3] %}
+      {% if pick.cover_url %}<img src="{{ pick.cover_url }}" alt="">{% endif %}
+    {% endfor %}
+  </div>
+  <div>
+    <p class="eyebrow">{{ t("Nothing here yet") }}</p>
+    <h2>{{ t("Your book bag is waiting for its first title.") }}</h2>
+    <p>{{ t("Start with the shelf this week: essential texts in computer science, mathematics and engineering, all in stock and delivered to your door.") }}</p>
+    <div class="hero-actions">
+      <a class="btn btn-wine" href="{{ url_for('main.books') }}">{{ t("Browse books") }}</a>
+      <a class="btn btn-outline-wine" href="{{ url_for('main.home') }}">{{ t("Home") }}</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

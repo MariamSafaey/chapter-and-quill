@@ -1,0 +1,31 @@
+{% if cart_summary["items"] %}
+  {% for item in cart_summary["items"] %}
+  <div class="drawer-item" data-line="{{ item.book.id }}">
+    <a href="{{ url_for('main.book_detail', book_id=item.book.id) }}">
+      {% if item.book.cover_url %}
+        <img src="{{ item.book.cover_url }}" alt="{{ item.book.title }}">
+      {% else %}
+        <div class="di-thumb"></div>
+      {% endif %}
+    </a>
+    <div>
+      <a class="di-title" href="{{ url_for('main.book_detail', book_id=item.book.id) }}">{{ item.book.title }}</a>
+      <span class="di-author">{{ item.book.author }}</span>
+      <div class="qty-control">
+        <button type="button" data-qty="dec" data-book="{{ item.book.id }}" aria-label="One fewer copy">−</button>
+        <span data-qty-value>{{ item.quantity }}</span>
+        <button type="button" data-qty="inc" data-book="{{ item.book.id }}" aria-label="One more copy">+</button>
+      </div>
+    </div>
+    <div style="text-align:right">
+      <div class="di-price">{{ money_cur(item.line_total) }}</div>
+      <button class="di-remove" type="button" data-remove="{{ item.book.id }}">Remove</button>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="drawer-empty">
+    Your book bag is empty.
+    <div class="mt-3"><a class="btn btn-outline-wine btn-sm" href="{{ url_for('main.books') }}">Browse the collection</a></div>
+  </div>
+{% endif %}

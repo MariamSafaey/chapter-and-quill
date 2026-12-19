@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "_macros.html" import book_card with context %}
+{% block title %}Books · {{ config.STORE_NAME }}{% endblock %}
+{% block content %}
+
+<div class="catalog-head">
+  <div>
+    <p class="eyebrow">The collection</p>
+    <h1 class="page-title">{{ t("Books for the curious.") }}</h1>
+    <p class="catalog-lead">{{ t("Search by title, author or ISBN, filter by department, and open a quick view without leaving the shelf.") }}</p>
+  </div>
+  <p class="catalog-count">
+    <b>{{ pagination.total }}</b>
+    {% if q %}{{ t("Results for") }} “{{ q }}”{% elif selected_category %}{{ t("Titles in") }} {{ (categories|selectattr('id', 'equalto', selected_category)|list|first).name }}{% else %}{{ t("Titles in the collection") }}{% endif %}
+  </p>
+</div>
+
+<form class="filter-panel" method="get" role="search">
+  <div class="fp-search">
+    <input name="q" value="{{ q }}" placeholder="Search by title, author, or ISBN" aria-label="{{ t('Search books') }}">
+    <button type="submit">{{ t("Search") }}</button>
+  </div>
+  <div class="fp-row">
+    <label class="fp-field">
+      <span>{{ t("Department") }}</span>
+      <select name="category" aria-label="{{ t('Department') }}">
+        <option value="">{{ t("All departments") }}</option>
+        {% for c in categories %}
+        <option value="{{ c.id }}" {% if selected_category == c.id %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="fp-field">
+      <span>{{ t("Sort by") }}</span>
+      <select name="sort" aria-label="{{ t('Sort by') }}">
+        <option value="title" {% if sort == 'title' %}selected{% endif %}>{{ t("Title") }}</option>
+        <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>{{ t("Price: low to high") }}</option>
+        <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>{{ t("Price: high to low") }}</option>
+        <option value="newest" {% if sort == 'newest' %}selected{% endif %}>{{ t("Newest first") }}</option>
+      </select>
+    </label>
+    <div class="fp-field">
+      <span>{{ t("Price range") }}</span>
+      <div class="fp-price">
+        <input name="min" type="number" min="0" value="{{ min_price|int if min_price is not none }}" placeholder="Min" aria-label="{{ t('Minimum price') }}">
+        <em>—</em>
+        <input name="max" type="number" min="0" value="{{ max_price|int if max_price is not none }}" placeholder="Max" aria-label="{{ t('Maximum price') }}">
+      </div>
+    </div>
+    <label class="fp-check"><input type="checkbox" name="stock" value="1" {{ 'checked' if in_stock }}> {{ t("In stock only") }}</label>
+    <div class="fp-apply"><button class="btn btn-wine" type="submit">{{ t("Apply") }}</button></div>
+  </div>
+  {% if q or min_price is not none or max_price is not none or in_stock or selected_category %}
+  <p class="mt-3 mb-0" style="font-size:12px"><a class="fp-reset" href="{{ url_for('main.books') }}">{{ t("Clear all filters") }}</a></p>
+  {% endif %}
+</form>
+
+<div class="row g-4">
+  <aside class="col-md-3">
+    <h3 class="filter-title">{{ t("Departments") }}</h3>
+    <a class="filter-link {{ 'is-active' if not selected_category }}" href="{{ url_for('main.books', q=q) }}">{{ t("All books") }} <span class="count">{{ category_counts.values()|sum }}</span></a>
+    {% for c in categories %}
+    <a class="filter-link {{ 'is-active' if selected_category == c.id }}" href="{{ url_for('main.books', category=c.id, q=q) }}">{{ c.name }} <span class="count">{{ category_counts.get(c.id, 0) }}</span></a>
+    {% endfor %}
+    <div class="delivery-note mt-4">
+      <p class="eyebrow mb-2">Delivery</p>
+      <p class="muted mb-0" style="font-size:12px">Free delivery on orders over EGP {{ cart_summary.threshold|money }}. Cash on Delivery across all 27 governorates.</p>
+    </div>
+  </aside>
+
+  <div class="col-md-9">
+    <div class="catalogue-toolbar">
+      <span>{{ count_str(pagination.total, 'title') }}</span>
+      <span>{{ t("Page") }} {{ pagination.page }} / {{ pagination.pages or 1 }}</span>
+    </div>
+    <div class="row g-4">
+      {% for book in books %}
+      <div class="col-6 col-lg-4">{{ book_card(book, ratings.get(book.id)) }}</div>
+      {% else %}
+      <div class="col-12">
+        <div class="catalog-empty">
+          <p class="eyebrow">{{ t("No results") }}</p>
+          <h2>{% if q %}{{ t("Nothing matches") }} “{{ q }}”{% else %}{{ t("No titles in this filter yet") }}{% endif %}</h2>
+          <p>{{ t("Try a different spelling, a shorter word, or browse a department instead. Every title we stock is in the collection.") }}</p>
+          <div class="suggest">
+            <a href="{{ url_for('main.books') }}">{{ t("All books") }}</a>
+            {% for c in categories[:4] %}<a href="{{ url_for('main.books', category=c.id) }}">{{ c.name }}</a>{% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if pagination.pages > 1 %}
+    <nav class="mt-4" aria-label="Book pages">
+      <ul class="pagination">
+        {% if pagination.has_prev %}<li class="page-item"><a class="page-link" href="{{ url_for('main.books', page=pagination.prev_num, **filters) }}">{{ t("Previous") }}</a></li>{% endif %}
+        {% for page_num in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+          {% if page_num %}
+            <li class="page-item {% if page_num == pagination.page %}active{% endif %}"><a class="page-link" href="{{ url_for('main.books', page=page_num, **filters) }}">{{ page_num }}</a></li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        {% if pagination.has_next %}<li class="page-item"><a class="page-link" href="{{ url_for('main.books', page=pagination.next_num, **filters) }}">{{ t("Next") }}</a></li>{% endif %}
+      </ul>
+    </nav>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

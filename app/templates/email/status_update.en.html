@@ -1,0 +1,63 @@
+{% extends "email/_layout.html" %}
+{% block preheader %}{{ headline }} Order {{ order_number }}.{% endblock %}
+{% block content %}
+<tr>
+  <td style="padding:34px 32px 0;text-align:left;font-family:{{ theme.font_body|safe }};">
+    <div style="font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:#b08d57;">Order update</div>
+    <h1 style="margin:10px 0 14px;font-family:{{ theme.font_display|safe }};font-size:26px;line-height:1.4;font-weight:700;color:#211b16;">{{ headline }}</h1>
+    <p style="margin:0 0 6px;font-size:15px;line-height:1.8;color:#4b4036;">
+      Hello {{ customer_name }}, here is where your order stands now:
+    </p>
+  </td>
+</tr>
+<tr>
+  <td style="padding:20px 32px 0;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td bgcolor="{% if status == 'Delivered' %}#22372c{% elif status == 'Cancelled' or status == 'Returned' %}#8b7c6a{% else %}#6b2938{% endif %}" style="padding:9px 20px;font-family:{{ theme.font_body|safe }};font-size:13px;font-weight:700;letter-spacing:.04em;color:#fffdf8;">{{ status_label }}</td>
+      </tr>
+    </table>
+  </td>
+</tr>
+<tr>
+  <td style="padding:22px 32px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f6f1e6;border:1px solid #e0d4c0;">
+      <tr>
+        <td style="padding:13px 18px;font-family:{{ theme.font_body|safe }};font-size:12px;color:#8b7c6a;text-align:left;">Order number</td>
+        <td dir="ltr" align="right" style="padding:13px 18px;font-family:'Courier New',Courier,monospace;font-size:15px;letter-spacing:.09em;font-weight:700;color:#4c1a26;">{{ order_number }}</td>
+      </tr>
+      {% if previous_status_label %}
+      <tr>
+        <td style="padding:0 18px 10px;font-family:{{ theme.font_body|safe }};font-size:12px;color:#8b7c6a;text-align:left;">Previous status</td>
+        <td align="right" style="padding:0 18px 10px;font-family:{{ theme.font_body|safe }};font-size:13px;color:#8b7c6a;">{{ previous_status_label }}</td>
+      </tr>
+      {% endif %}
+      <tr>
+        <td style="padding:0 18px 13px;font-family:{{ theme.font_body|safe }};font-size:12px;color:#8b7c6a;text-align:left;">Total due on delivery</td>
+        <td align="right" style="padding:0 18px 13px;font-family:{{ theme.font_body|safe }};font-size:13px;font-weight:700;color:#211b16;">{{ total }}</td>
+      </tr>
+    </table>
+  </td>
+</tr>
+<tr>
+  <td style="padding:24px 32px 0;font-family:{{ theme.font_body|safe }};font-size:14px;line-height:1.85;color:#4b4036;text-align:left;">
+    You can follow the order at any time from the link below, or reply to this message if you need help.
+  </td>
+</tr>
+<tr>
+  <td align="center" style="padding:26px 32px 8px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td align="center" bgcolor="#6b2938" style="background-color:#6b2938;">
+        <a href="{{ track_url }}" style="display:inline-block;padding:14px 30px;font-family:{{ theme.font_body|safe }};font-size:14px;font-weight:700;color:#fffdf8;text-decoration:none;">Track your order</a>
+      </td>
+    </tr></table>
+  </td>
+</tr>
+<tr>
+  <td style="padding:0 32px 32px;font-family:{{ theme.font_body|safe }};font-size:11px;line-height:1.7;color:#8b7c6a;text-align:center;">
+    If the button does not work, copy this link:
+    <div style="padding-top:4px;word-break:break-all;color:#6b2938;">{{ track_url }}</div>
+  </td>
+</tr>
+{% endblock %}
+{% block footer_note %}You are receiving this because you placed an order at {{ store.name }}.{% endblock %}

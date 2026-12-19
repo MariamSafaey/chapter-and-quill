@@ -1,0 +1,93 @@
+{% extends "email/_layout.html" %}
+{% block preheader %}وصلنا طلبك {{ order_number }} وسنبدأ تجهيزه.{% endblock %}
+{% block content %}
+<tr>
+  <td style="padding:34px 32px 0;text-align:{{ theme.align }};font-family:{{ theme.font_body|safe }};">
+    <div style="font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:#b08d57;">تأكيد الطلب</div>
+    <h1 style="margin:10px 0 14px;font-family:{{ theme.font_display|safe }};font-size:27px;line-height:1.4;font-weight:700;color:#211b16;">شكرًا لك، وصلنا طلبك.</h1>
+    <p style="margin:0 0 6px;font-size:15px;line-height:1.9;color:#4b4036;">
+      أهلًا {{ customer_name }}، استلمنا طلبك وسنبدأ تجهيزه في أقرب وقت.
+      هذا ملخص ما طلبته، وسنرسل لك رسالة عند كل تغيير في حالة الطلب.
+    </p>
+  </td>
+</tr>
+<tr>
+  <td style="padding:22px 32px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f6f1e6;border:1px solid #e0d4c0;">
+      <tr>
+        <td style="padding:13px 18px;font-family:{{ theme.font_body|safe }};font-size:12px;color:#8b7c6a;text-align:{{ theme.align }};">رقم الطلب</td>
+        <td dir="ltr" align="left" style="padding:13px 18px;font-family:'Courier New',Courier,monospace;font-size:15px;letter-spacing:.09em;font-weight:700;color:#4c1a26;">{{ order_number }}</td>
+      </tr>
+      <tr>
+        <td style="padding:0 18px 13px;font-family:{{ theme.font_body|safe }};font-size:12px;color:#8b7c6a;text-align:{{ theme.align }};">تاريخ الطلب</td>
+        <td dir="ltr" align="left" style="padding:0 18px 13px;font-family:{{ theme.font_body|safe }};font-size:13px;color:#4b4036;">{{ placed_at }}</td>
+      </tr>
+    </table>
+  </td>
+</tr>
+<tr>
+  <td style="padding:30px 32px 0;">
+    <div style="font-family:{{ theme.font_body|safe }};font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;color:#b08d57;text-align:{{ theme.align }};padding-bottom:10px;">الكتب</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-family:{{ theme.font_body|safe }};">
+      <tr>
+        <td style="padding:0 0 8px;border-bottom:1px solid #cdbda4;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8b7c6a;text-align:{{ theme.align }};">الكتاب</td>
+        <td width="52" align="center" style="padding:0 0 8px;border-bottom:1px solid #cdbda4;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8b7c6a;">الكمية</td>
+        <td width="110" align="{{ theme.align_end }}" style="padding:0 0 8px;border-bottom:1px solid #cdbda4;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8b7c6a;">السعر</td>
+      </tr>
+      {% for item in items %}
+      <tr>
+        <td style="padding:12px 0;border-bottom:1px solid #efe7d7;font-size:14px;line-height:1.6;color:#211b16;text-align:{{ theme.align }};">{{ item.title }}</td>
+        <td align="center" style="padding:12px 0;border-bottom:1px solid #efe7d7;font-size:14px;color:#4b4036;">{{ item.qty }}</td>
+        <td dir="ltr" align="{{ theme.align_end }}" style="padding:12px 0;border-bottom:1px solid #efe7d7;font-size:14px;color:#211b16;white-space:nowrap;">{{ item.unit }}{% if item.qty > 1 %}<div style="font-size:12px;color:#8b7c6a;padding-top:3px;">{{ item.line }}</div>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      <tr>
+        <td colspan="2" style="padding:18px 0 0;font-size:13px;color:#4b4036;text-align:{{ theme.align }};">المجموع الفرعي</td>
+        <td dir="ltr" align="{{ theme.align_end }}" style="padding:18px 0 0;font-size:13px;color:#4b4036;white-space:nowrap;">{{ subtotal }}</td>
+      </tr>
+      <tr>
+        <td colspan="2" style="padding:8px 0 0;font-size:13px;color:#4b4036;text-align:{{ theme.align }};">التوصيل</td>
+        <td dir="ltr" align="{{ theme.align_end }}" style="padding:8px 0 0;font-size:13px;color:{% if delivery_free %}#22372c{% else %}#4b4036{% endif %};white-space:nowrap;">{% if delivery_free %}مجانًا{% else %}{{ delivery_amount }}{% endif %}</td>
+      </tr>
+      <tr>
+        <td colspan="2" style="padding:16px 0 0;border-top:1px solid #cdbda4;font-family:{{ theme.font_display|safe }};font-size:17px;font-weight:700;color:#211b16;text-align:{{ theme.align }};">الإجمالي المستحق عند الاستلام</td>
+        <td dir="ltr" align="{{ theme.align_end }}" style="padding:16px 0 0;border-top:1px solid #cdbda4;font-family:{{ theme.font_display|safe }};font-size:17px;font-weight:700;color:#4c1a26;white-space:nowrap;">{{ total }}</td>
+      </tr>
+    </table>
+  </td>
+</tr>
+<tr>
+  <td style="padding:28px 32px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td width="50%" valign="top" style="padding-{{ theme.align }}:0;font-family:{{ theme.font_body|safe }};font-size:13px;line-height:1.85;color:#4b4036;text-align:{{ theme.align }};">
+          <div style="font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#b08d57;padding-bottom:6px;">عنوان التوصيل</div>
+          {% for line in address_lines %}<div>{{ line }}</div>{% endfor %}
+          {% if notes %}<div style="padding-top:8px;color:#8b7c6a;">ملاحظات: {{ notes }}</div>{% endif %}
+        </td>
+        <td width="50%" valign="top" style="font-family:{{ theme.font_body|safe }};font-size:13px;line-height:1.85;color:#4b4036;text-align:{{ theme.align }};">
+          <div style="font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#b08d57;padding-bottom:6px;">طريقة الدفع</div>
+          <div>{{ payment_method }}</div>
+          <div style="padding-top:8px;color:#8b7c6a;">يُحصَّل المبلغ نقدًا عند التسليم.</div>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>
+<tr>
+  <td align="center" style="padding:30px 32px 8px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td align="center" bgcolor="#6b2938" style="background-color:#6b2938;">
+        <a href="{{ track_url }}" style="display:inline-block;padding:14px 30px;font-family:{{ theme.font_body|safe }};font-size:14px;font-weight:700;color:#fffdf8;text-decoration:none;">تتبّع طلبك</a>
+      </td>
+    </tr></table>
+  </td>
+</tr>
+<tr>
+  <td style="padding:0 32px 32px;font-family:{{ theme.font_body|safe }};font-size:11px;line-height:1.7;color:#8b7c6a;text-align:center;">
+    إن لم يعمل الزر، انسخ هذا الرابط:
+    <div dir="ltr" style="padding-top:4px;word-break:break-all;color:#6b2938;">{{ track_url }}</div>
+  </td>
+</tr>
+{% endblock %}
+{% block footer_note %}وصلتك هذه الرسالة لأنك أجريت طلبًا من <span dir="ltr" style="unicode-bidi:isolate;">{{ store.name }}.</span>{% endblock %}

@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% block og_image %}{% if book.cover_url %}<meta property="og:image" content="{{ book.cover_url if book.cover_url.startswith('http') else url_for('static', filename=book.cover_url.replace('/static/', ''), _external=True) }}">{% else %}{{ super() }}{% endif %}{% endblock %}
+{% from "_macros.html" import book_card, stars with context %}
+{% block title %}{{ book.title }} · {{ config.STORE_NAME }}{% endblock %}
+{% block content %}
+
+<div class="row g-5">
+  <div class="col-lg-5">
+    <div class="detail-cover">
+      {% if book.cover_url %}
+        <div class="look">
+          <div class="look-book">
+            <img class="look-front" style="view-transition-name: cq-cover" src="{{ book.cover_url }}" alt="{{ book.title }}">
+            <i class="look-spine" aria-hidden="true"></i>
+            <i class="look-edge" aria-hidden="true"></i>
+          </div>
+          <button class="look-btn" type="button" data-look-open>{{ t("Look inside") }}</button>
+        </div>
+      {% else %}
+        <div class="cover-placeholder" style="height:80%"><small>{{ book.category.name if book.category else 'ACADEMIC PRESS' }}</small><strong>{{ book.title }}</strong><i>{{ book.author }}</i></div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <p class="eyebrow">{{ book.category.name if book.category else 'Academic book' }}</p>
+    <h1 class="page-title">{{ book.title }}</h1>
+    <p class="lead-copy" style="margin:8px 0 10px">By {{ book.author }}</p>
+    <div class="rating-line mb-2">
+      {{ stars(summary.average, 'stars--lg') }}
+      <b>{{ '%.1f'|format(summary.average) if summary.total else '—' }}</b>
+      <a href="#reviews">{{ count_str(summary.total, 'review') }}</a>
+    </div>
+    <h3 class="price" data-price="{{ '%.2f'|format(book.price|float) }}">{{ money_cur(book.price) }}</h3>
+    <p class="stock-note {{ 'is-low' if book.stock and book.stock <= 3 }}">
+      {% if book.stock > 3 %}In stock · ships in 2–4 days
+      {% elif book.stock > 0 %}Only {{ book.stock }} left in stock
+      {% else %}Out of stock{% endif %}
+    </p>
+    <p style="margin-top:16px">{{ book.description or 'A useful addition to your academic bookshelf.' }}</p>
+
+    <dl class="book-facts">
+      {% if book.publisher %}<dt>Publisher</dt><dd>{{ book.publisher }}</dd>{% endif %}
+      {% if book.isbn %}<dt>ISBN</dt><dd>{{ book.isbn }}</dd>{% endif %}
+      {% if book.edition %}<dt>Edition</dt><dd>{{ book.edition }}</dd>{% endif %}
+      {% if book.pages %}<dt>Pages</dt><dd>{{ book.pages }}</dd>{% endif %}
+      <dt>Language</dt><dd>{{ book.language }}</dd>
+      <dt>Payment</dt><dd>Cash on Delivery</dd>
+    </dl>
+
+    <div class="buy-row">
+      <form method="post" action="{{ url_for('main.add_to_cart', book_id=book.id) }}" data-ajax-add>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if book.stock < 1 %}
+        <button class="btn btn-wine is-unavailable" type="button" disabled>{{ t("Out of stock") }}</button>
+        {% else %}
+        <button class="btn btn-wine">{{ t("Add to book bag") }}</button>
+        {% endif %}
+      </form>
+      {% if current_user.is_authenticated %}
+      <form method="post" action="{{ url_for('main.toggle_wishlist', book_id=book.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-outline-wine">{{ 'Remove from wishlist' if in_wishlist else 'Save to wishlist' }}</button>
+      </form>
+      {% else %}
+      <a class="btn btn-outline-wine" href="{{ url_for('auth.login') }}">Sign in to save it</a>
+      {% endif %}
+      <span class="hero-note" style="margin:0">Payment is collected upon delivery.</span>
+    </div>
+  </div>
+</div>
+
+{% if book.stock > 0 %}
+<div class="buy-bar" data-buy-bar aria-hidden="true">
+  <div><strong data-price="{{ '%.2f'|format(book.price|float) }}">{{ money_cur(book.price) }}</strong><small>{{ book.title }}</small></div>
+  <button class="btn btn-wine" type="button" data-buy-bar-add tabindex="-1">Add to book bag</button>
+</div>
+{% endif %}
+
+<section class="reviews-section" id="reviews">
+  <div class="reviews-head">
+    <div>
+      <p class="eyebrow">Reader reviews</p>
+      <h2>{{ count_str(summary.total, 'review') }} {{ t("for this title") }}</h2>
+    </div>
+    <a class="btn btn-outline-wine btn-sm" href="#write-review">Write a review</a>
+  </div>
+
+  <div class="review-summary">
+    <div class="review-score">
+      <strong>{{ '%.1f'|format(summary.average) if summary.total else '—' }}</strong>
+      {{ stars(summary.average, 'stars--lg') }}
+      <small>{% if summary.total %}{{ t("Based on") }} {{ count_str(summary.total, 'review', 'gen') }}{% else %}{{ t("No reviews yet") }}{% endif %}</small>
+    </div>
+    <div class="rating-bars">
+      {% for stars_n in [5, 4, 3, 2, 1] %}
+      <div class="rating-bar">
+        <span>{{ stars_n }} star</span>
+        <span class="track"><span class="fill" style="width: {{ summary.percent[stars_n] }}%"></span></span>
+        <span>{{ summary.counts[stars_n] }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="review-list">
+    {% for review in reviews %}
+    <article class="review-card" id="review-{{ review.id }}">
+      <div class="review-top">
+        <span class="avatar">{{ review.reviewer_name[0]|upper }}</span>
+        <span class="who">
+          <b>{{ review.reviewer_name }}</b>
+          <small><span>{{ review.created_at.strftime('%d %b %Y') }}</span>{% if review.user_id and review.user_id in verified_user_ids %} · {{ t('verified purchase') }}{% endif %}</small>
+        </span>
+        <span class="ms-auto">{{ stars(review.rating) }}</span>
+      </div>
+      {% if review.title %}<h4>{{ review.title }}</h4>{% endif %}
+      <p>{{ review.body }}</p>
+      <div class="review-foot">
+        <button class="helpful-btn" type="button" data-helpful="{{ review.id }}">Helpful · <span data-helpful-count>{{ review.helpful_count }}</span></button>
+        <span>{{ review.rating }}/5</span>
+      </div>
+    </article>
+    {% else %}
+    <p class="muted">No reviews yet. Be the first to write one.</p>
+    {% endfor %}
+  </div>
+
+  <div class="review-form-card" id="write-review">
+    <h3>Write a review</h3>
+    <p class="muted">Tell other readers what the book did for you. Reviews publish immediately.</p>
+    {% if already_reviewed %}
+      <p class="muted">You have already reviewed this title. Thank you.</p>
+    {% else %}
+    <form method="post" action="{{ url_for('main.submit_review', book_id=book.id) }}" class="checkout-form mt-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Your rating
+        <span class="star-picker" data-star-picker>
+          {% for n in [5, 4, 3, 2, 1] %}
+          <input type="radio" name="rating" id="star-{{ n }}" value="{{ n }}" {% if n == 5 %}checked{% endif %}>
+          <label for="star-{{ n }}" title="{{ n }} star{{ '' if n == 1 else 's' }}">★</label>
+          {% endfor %}
+        </span>
+      </label>
+      <label>Name to show<input name="reviewer_name" maxlength="120" value="{{ current_user.name if current_user.is_authenticated else '' }}" required></label>
+      <label>Review title (optional)<input name="title" maxlength="160" placeholder="One line that sums it up"></label>
+      <label>Your review<textarea name="body" rows="5" maxlength="4000" placeholder="What worked for you, and for whom?" required></textarea></label>
+      <button class="btn btn-wine" style="justify-self:start">Publish review</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+{% if related %}
+<div class="section-head">
+  <div><p class="eyebrow">In the same department</p><h2>Readers also bought</h2></div>
+  <a href="{{ url_for('main.books', category=book.category_id) }}">See department →</a>
+</div>
+<div class="row g-4">
+  {% for other in related %}
+  <div class="col-6 col-md-4">{{ book_card(other, ratings.get(other.id)) }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<p class="mt-4"><a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/?text={{ (book.title ~ ' ' ~ request.base_url)|urlencode }}">Share on WhatsApp</a></p>
+{# ---- Look inside: a real turning spread, mirrored for Arabic ---- #}
+{% if book.cover_url %}
+<div class="reader" data-reader hidden>
+  <div class="reader-scrim" data-reader-close></div>
+  <div class="reader-stage" role="dialog" aria-modal="true" aria-label="{{ book.title }}: {{ t('Look inside') }}">
+    <button class="reader-x" type="button" data-reader-close aria-label="{{ t('Close') }}">×</button>
+    <div class="reader-book is-closed" data-reader-book>
+      <div class="rd-base" aria-hidden="true"></div>
+
+      <div class="rd-leaf" data-leaf="0">
+        <div class="rd-face rd-face--cover">
+          <img src="{{ book.cover_url }}" alt="">
+          <span class="rd-shade" aria-hidden="true"></span>
+        </div>
+        <div class="rd-face rd-face--back">
+          <div class="rd-page rd-title-page">
+            <p class="rd-pub">{{ book.publisher or 'Chapter & Quill Editions' }}</p>
+            <h3>{{ book.title }}</h3>
+            <p class="rd-by">{{ book.author }}</p>
+            {% if book.edition %}<p class="rd-by">{{ book.edition }}</p>{% endif %}
+            <span class="rd-rule" aria-hidden="true"></span>
+            <p class="rd-mark">Chapter &amp; Quill<br>Cairo</p>
+          </div>
+          <span class="rd-shade" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <div class="rd-leaf" data-leaf="1">
+        <div class="rd-face">
+          <div class="rd-page rd-page--desc">
+            <div class="rd-runhead"><span dir="auto">{{ book.title }}</span></div>
+            <div class="rd-body">
+              {% if book.description %}
+                <p dir="auto">{{ book.description }}</p>
+              {% else %}
+                <p>{{ t("A title held in the shop, described at the counter.") }}</p>
+              {% endif %}
+            </div>
+            <span class="rd-orn" aria-hidden="true"></span>
+            <p class="rd-imprint-line" dir="auto">{{ book.publisher or 'Chapter & Quill' }}{% if book.publication_year %} · {{ book.publication_year }}{% endif %}{% if book.edition %} · {{ book.edition }}{% endif %}</p>
+            <div class="rd-folio"><span>{{ t("One page from the book") }}</span><span>2</span></div>
+          </div>
+          <span class="rd-shade" aria-hidden="true"></span>
+        </div>
+        <div class="rd-face rd-face--back">
+          <div class="rd-page">
+            <div class="rd-runhead"><span>{{ t("Details") }}</span><span dir="auto">{{ book.publisher or 'Chapter & Quill' }}</span></div>
+            <div class="rd-specimen">
+              <div><span>{{ t("Publisher") }}</span><span>{{ book.publisher or '—' }}</span></div>
+              <div><span>{{ t("Edition") }}</span><span>{{ book.edition or '—' }}</span></div>
+              <div><span>{{ t("Year") }}</span><span>{{ book.publication_year or '—' }}</span></div>
+              <div><span>{{ t("Pages") }}</span><span>{{ book.pages or '—' }}</span></div>
+              <div><span>{{ t("Language") }}</span><span>{{ book.language or '—' }}</span></div>
+              <div><span>ISBN</span><span dir="ltr">{{ book.isbn or '—' }}</span></div>
+            </div>
+            <div class="rd-folio"><span>Chapter &amp; Quill · Cairo</span><span>3</span></div>
+          </div>
+          <span class="rd-shade" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <div class="rd-leaf" data-leaf="2">
+        <div class="rd-face">
+          <div class="rd-page rd-end">
+            <div class="rd-runhead"><span>Chapter &amp; Quill</span><span dir="auto">{{ book.title }}</span></div>
+            <div>
+              <p class="rd-end-mark">C &amp; Q</p>
+              <p class="rd-end-note">{{ t("Cash on delivery across Egypt") }}<br><span data-price="{{ '%.2f'|format(book.price|float) }}">{{ money_cur(book.price) }}</span></p>
+              <button class="rd-end-buy" type="button" data-reader-buy>{{ t("Add to bag") }} · {{ money_cur(book.price) }}</button>
+            </div>
+            <div class="rd-folio"><span></span><span>4</span></div>
+          </div>
+          <span class="rd-shade" aria-hidden="true"></span>
+        </div>
+        <div class="rd-face rd-face--back">
+          <div class="rd-page rd-title-page">
+            <p class="rd-pub">Chapter &amp; Quill</p>
+            <p class="rd-mark" style="margin-top:auto">{{ t("Cairo · delivered across Egypt") }}</p>
+          </div>
+          <span class="rd-shade" aria-hidden="true"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="reader-foot">
+      <button class="reader-step" type="button" data-reader-prev aria-label="{{ t('Previous') }}">{{ '›' if lang == 'ar' else '‹' }}</button>
+      <span class="reader-count" data-reader-count dir="ltr">1 / 4</span>
+      <button class="reader-step" type="button" data-reader-next aria-label="{{ t('Next') }}">{{ '‹' if lang == 'ar' else '›' }}</button>
+      <span class="reader-hint" data-reader-hint>{{ t("Drag the page, or use the arrow keys") }}</span>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

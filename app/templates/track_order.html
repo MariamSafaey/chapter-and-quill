@@ -1,0 +1,80 @@
+{% extends "base.html" %}{% block title %}Track an order · {{ config.STORE_NAME }}{% endblock %}{% block content %}
+<p class="eyebrow">ORDER ENQUIRY</p><h1 class="page-title">Track your order.</h1>
+<div class="track-layout">
+  <div class="tracking-panel">
+    <p class="muted">Enter the order number from your confirmation and the phone number used at checkout. Both are required to protect your order details.</p>
+    <form method="post" class="checkout-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Order number<input name="order_number" placeholder="CQ-XXXXXXXXXX" value="{{ request.form.get('order_number', '') }}" required></label>
+      <label>Phone number<input name="phone" type="tel" inputmode="tel" placeholder="Phone used at checkout" required></label>
+      <button class="btn btn-wine">Find my order</button>
+    </form>
+  </div>
+  <aside class="track-aside">
+    <div class="track-card">
+      <h3>Where to find the order number</h3>
+      <p>It is on your confirmation email and on the receipt page, in the form <bdi>CQ-XXXXXXXXXX</bdi>.</p>
+    </div>
+    <div class="track-card">
+      <h3>What happens next</h3>
+      <ul>
+        <li>We call the number you gave us to confirm the order.</li>
+        <li>You get a message when the courier picks the books up.</li>
+        <li>Payment is in cash when they arrive.</li>
+      </ul>
+    </div>
+    <div class="track-card">
+      <h3>Can't find it</h3>
+      <p>Send us the phone number you ordered with and we will look it up. <a href="{{ url_for('main.contact') }}">Contact the shop</a>.</p>
+    </div>
+  </aside>
+</div>
+{% if order %}
+{% set st = order_status(order.status) %}
+<section class="tracking-result mt-4">
+  <div class="order-status">
+    <div class="order-status-head">
+      <div>
+        <p class="eyebrow">{{ order.order_number }}</p>
+        <h2>Order status</h2>
+        <p class="muted">Placed {{ order.created_at|dt }}</p>
+      </div>
+      <span class="status-pill status-pill--{{ st.tone }}">{{ st.label }}</span>
+    </div>
+    {% if st.sentence %}<p class="order-status-next">{{ st.sentence }}</p>{% endif %}
+    {% if st.steps %}
+    <ol class="status-track" aria-label="Order progress">
+      {% for step in st.steps %}<li class="status-track-step is-{{ step.state }}"><span class="status-track-dot" aria-hidden="true"></span><span class="status-track-label">{{ step.label }}</span></li>{% endfor %}
+    </ol>
+    {% endif %}
+  </div>
+  <hr><h3>Items</h3>
+  {% for item in order.items %}<p class="tracking-line"><span>{{ item.quantity }} × {{ item.title_snapshot }}</span><strong>EGP {{ (item.unit_price * item.quantity)|money }}</strong></p>{% endfor %}
+  <hr><p class="tracking-line"><span>Subtotal</span><strong>EGP {{ order.subtotal|money }}</strong></p><p class="tracking-line"><span>Delivery</span><strong>EGP {{ order.delivery_fee|money }}</strong></p><h3 class="tracking-line"><span>Total</span><strong>EGP {{ order.total|money }}</strong></h3>
+  <p class="tracking-line"><span>Payment method</span><strong>{{ order.payment_method }}</strong></p>
+
+  {% if order.payment_method == transfer_label %}
+    {% set receipt = order.receipts[-1] if order.receipts else None %}
+    <div class="transfer-status">
+      {% if receipt and receipt.status == 'pending' %}
+        <p class="tracking-line"><span>Receipt you sent</span><strong>{{ receipt.original_name }}</strong></p>
+        <p class="muted">Sent {{ receipt.uploaded_at|dt }}</p>
+        <a class="btn btn-outline-wine" href="{{ url_for('main.view_receipt', public_id=receipt.public_id) }}" target="_blank" rel="noopener">View the receipt you sent</a>
+      {% elif receipt and receipt.status == 'rejected' %}
+        <h3>The receipt was not accepted</h3>
+        <p class="transfer-reason">Reason: {{ receipt.rejection_reason }}</p>
+        <p class="muted">Send a different receipt and we will check it again. Your order is still held for you.</p>
+        <form method="post" action="{{ url_for('main.upload_receipt', order_number=order.order_number) }}" enctype="multipart/form-data" class="checkout-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label>New transfer receipt<input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" required><small>JPEG, PNG, WebP or PDF, up to {{ receipt_max_mb }} MB.</small></label>
+          <button class="btn btn-wine">Send the new receipt</button>
+        </form>
+      {% elif receipt and receipt.status == 'approved' %}
+        <p class="tracking-line"><span>Receipt you sent</span><strong>{{ receipt.original_name }}</strong></p>
+        <p class="muted">Checked and accepted on {{ receipt.reviewed_at|dt }}.</p>
+        <a class="btn btn-outline-wine" href="{{ url_for('main.view_receipt', public_id=receipt.public_id) }}" target="_blank" rel="noopener">View the receipt</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

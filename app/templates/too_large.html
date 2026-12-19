@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}This file is too large · {{ config.STORE_NAME }}{% endblock %}{% block content %}
+<div class="success-panel">
+  <p class="eyebrow">413</p>
+  <h1 class="page-title">This file is too large.</h1>
+  <p>The upload was larger than this store accepts. Attach a smaller photo or PDF and try again.</p>
+  <a class="btn btn-wine" href="{{ url_for('main.checkout') }}">Back to checkout</a>
+  <a class="btn btn-outline-wine" href="{{ url_for('main.home') }}">Return to the bookshop</a>
+</div>
+{% endblock %}

@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stars with context %}
+{% block title %}Admin · {{ config.STORE_NAME }}{% endblock %}
+{% block content %}
+
+<div class="admin-hero">
+  <div>
+    <p class="eyebrow">The back office</p>
+    <h1 class="page-title" style="margin-bottom:4px">Bookshop overview.</h1>
+    <p class="muted">Revenue, orders, stock and reviews at a glance.</p>
+  </div>
+  <div class="admin-toolbar">
+    <a class="btn btn-wine" href="{{ url_for('admin.new_book') }}">Add a book</a>
+    <a class="btn btn-ghost" href="{{ url_for('main.home') }}">View storefront</a>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi kpi--wine">
+    <div class="kpi-label">Revenue</div>
+    <div class="kpi-value">EGP {{ revenue }}</div>
+    <div class="kpi-note">All orders except cancelled and returned</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Orders</div>
+    <div class="kpi-value">{{ orders_count }}</div>
+    <div class="kpi-note">{{ pending_orders }} awaiting confirmation</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Average order</div>
+    <div class="kpi-value">EGP {{ average_order }}</div>
+    <div class="kpi-note">Per completed order</div>
+  </div>
+  <div class="kpi kpi--green">
+    <div class="kpi-label">Books sold</div>
+    <div class="kpi-value">{{ units_sold }}</div>
+    <div class="kpi-note">{{ count_str(books_count, 'title') }} {{ t("in the catalogue") }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Low stock</div>
+    <div class="kpi-value">{{ low_stock }}</div>
+    <div class="kpi-note">Titles at 5 copies or fewer</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Reviews</div>
+    <div class="kpi-value">{{ review_total }}</div>
+    <div class="kpi-note">Published on the storefront</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Average rating</div>
+    <div class="kpi-value">{{ '%.1f'|format(average_rating) }}<small> / 5</small></div>
+    <div class="kpi-note">{{ stars(average_rating) }}</div>
+  </div>
+  <div class="kpi">
+    <div class="kpi-label">Net book sales</div>
+    <div class="kpi-value">EGP {{ net_sales }}</div>
+    <div class="kpi-note">Before delivery fees</div>
+  </div>
+</div>
+
+<div class="analytics-grid">
+  <div class="chart-panel">
+    <h2>Revenue, last 14 days</h2>
+    <p class="chart-sub">Cash on Delivery totals, cancelled orders excluded</p>
+    <canvas id="revenueChart" height="150" aria-label="Revenue for the last 14 days"></canvas>
+  </div>
+  <div class="chart-panel">
+    <h2>Orders by status</h2>
+    <p class="chart-sub">Where every order stands right now</p>
+    <canvas id="statusChart" height="150" aria-label="Orders grouped by status"></canvas>
+  </div>
+</div>
+
+<div class="analytics-grid analytics-grid--three">
+  <div class="chart-panel">
+    <h2>Best sellers</h2>
+    <p class="chart-sub">Units sold per title</p>
+    <canvas id="topChart" height="200" aria-label="Best selling titles"></canvas>
+  </div>
+  <div class="chart-panel">
+    <h2>The collection</h2>
+    <p class="chart-sub">Titles per department</p>
+    <canvas id="categoryChart" height="200" aria-label="Books grouped by department"></canvas>
+  </div>
+  <div class="chart-panel">
+    <h2>Restock soon</h2>
+    <p class="chart-sub">Five copies or fewer</p>
+    <div class="mt-2">
+      {% for b in low_stock_books %}
+      <div class="d-flex justify-content-between align-items-center py-2" style="border-bottom:1px solid var(--line)">
+        <div style="min-width:0">
+          <div style="font-family:var(--font-display);font-size:14px">{{ b.title }}</div>
+          <small class="muted">{{ b.category.name if b.category else 'Uncategorised' }}</small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="stock-low">{{ b.stock }}</span>
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.edit_book', book_id=b.id) }}">Edit</a>
+        </div>
+      </div>
+      {% else %}
+      <p class="muted">Every title is well stocked.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="admin-section">
+  <h2>Recent orders</h2>
+  <p class="muted">Transfer account details are edited in <a href="{{ url_for('admin.transfer_settings') }}">Bank transfer details</a>.</p>
+  <div class="admin-table-wrap">
+    <table class="table align-middle">
+      <thead><tr><th>Order</th><th>Customer / delivery</th><th>Total</th><th>Payment</th><th>Status</th><th>Update</th></tr></thead>
+      <tbody>
+      {% for o in orders %}
+        <tr>
+          <td>{{ o.order_number }}<br><small class="muted">{{ o.created_at|dt }}</small></td>
+          <td>{{ o.customer_name }}<br><small>{{ o.phone }}</small><br><small>{{ o.governorate }} · {{ o.city }}</small><br><small>{{ 'Account' if o.user_id else 'Guest' }}</small></td>
+          <td>EGP {{ o.total|money }}</td>
+          <td>
+            <span class="pay-method">{{ o.payment_method }}</span>
+            {% set receipt = o.latest_receipt %}
+            {% if receipt %}
+              {% set receipt_url = url_for('main.view_receipt', public_id=receipt.public_id) %}
+              <div class="receipt-card">
+                <a class="receipt-thumb" href="{{ receipt_url }}" target="_blank" rel="noopener" aria-label="Open the transfer receipt for {{ o.order_number }}">
+                  {% if receipt_is_image(receipt) %}
+                    <img src="{{ receipt_url }}" alt="Transfer receipt for {{ o.order_number }}" loading="lazy" decoding="async">
+                  {% else %}
+                    <span class="receipt-thumb-pdf" aria-hidden="true">PDF</span>
+                  {% endif %}
+                </a>
+                <div class="receipt-meta">
+                  <span class="receipt-state is-{{ receipt.status }}">{{ receipt_state(receipt.status) }}</span>
+                  <a class="receipt-open" href="{{ receipt_url }}" target="_blank" rel="noopener">Open receipt</a>
+                  <small class="muted">{{ receipt.original_name }} · {{ receipt_size(receipt.byte_size) }} · {{ receipt.uploaded_at|dt }}</small>
+                </div>
+              </div>
+              {% if receipt.status == 'pending' %}
+                <form method="post" action="{{ url_for('admin.approve_receipt', order_id=o.id) }}" class="mt-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-wine">Approve transfer</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.reject_receipt', order_id=o.id) }}" class="mt-1 d-flex gap-1">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input name="reason" class="form-control form-control-sm" placeholder="Reason" maxlength="500" required>
+                  <button class="btn btn-sm btn-outline-wine">Reject</button>
+                </form>
+              {% elif receipt.status == 'rejected' %}
+                <br><small>Rejected: {{ receipt.rejection_reason }}</small>
+              {% endif %}
+            {% endif %}
+          </td>
+          <td><span class="status-pill" data-state="{{ o.status|lower|replace(' ', '_') }}">{{ o.status }}</span></td>
+          <td>
+            <form method="post" action="{{ url_for('admin.update_order_status', order_id=o.id) }}" class="d-flex gap-2">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <select name="status" class="form-select form-select-sm" style="max-width:150px">
+                {% for s in ['Pending','Confirmed','Processing','Shipped','Out for delivery','Delivered','Cancelled','Returned','Awaiting transfer review'] %}
+                <option {% if o.status == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-outline-wine btn-sm">Save</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">No orders yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="admin-section" id="reviews">
+  <h2>Reviews</h2>
+  <div class="admin-table-wrap" style="padding:8px 22px">
+    {% for r in reviews %}
+    <div class="review-admin-row {{ 'is-hidden-review' if not r.is_approved }}">
+      <div>
+        <div class="who"><b>{{ r.reviewer_name }}</b> {{ stars(r.rating) }} <small class="muted">· {{ r.book.title if r.book else 'Deleted title' }} · {{ r.created_at|date }}</small></div>
+        <p>{{ r.title ~ ' — ' if r.title }}{{ r.body }}</p>
+      </div>
+      <div class="d-flex gap-2 align-items-start">
+        <form method="post" action="{{ url_for('admin.moderate_review', review_id=r.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="{{ 'hide' if r.is_approved else 'show' }}">
+          <button class="btn btn-ghost btn-sm">{{ 'Hide' if r.is_approved else 'Publish' }}</button>
+        </form>
+        <form method="post" action="{{ url_for('admin.moderate_review', review_id=r.id) }}" onsubmit="return confirm('Delete this review?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="delete">
+          <button class="btn btn-ghost btn-sm">Delete</button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <p class="muted py-3">No reviews yet.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="admin-section">
+  <h2>Manage catalogue</h2>
+  <div class="admin-table-wrap">
+    <table class="table align-middle">
+      <thead><tr><th>Book</th><th>Department</th><th>Price</th><th>Stock</th><th>Rating</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for book in books %}
+        <tr>
+          <td>{{ book.title }}<br><small>{{ book.author }}</small></td>
+          <td><small>{{ book.category.name if book.category else '—' }}</small></td>
+          <td>EGP {{ book.price|money }}</td>
+          <td class="{{ 'stock-low' if book.stock <= 5 }}">{{ book.stock }}</td>
+          <td><small>{% set r = ratings.get(book.id) %}{% if r and r.count %}{{ '%.1f'|format(r.avg) }} ({{ r.count }}){% else %}—{% endif %}</small></td>
+          <td class="d-flex gap-2">
+            <a class="btn btn-outline-wine btn-sm" href="{{ url_for('admin.edit_book', book_id=book.id) }}">Edit</a>
+            <form method="post" action="{{ url_for('admin.delete_book', book_id=book.id) }}" onsubmit="return confirm('Delete this book?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-ghost btn-sm">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6">No books.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+(() => {
+  if (!window.Chart) return;
+  const wine = '#6b2938', green = '#35503f', brass = '#b08d57';
+  const grid = { color: 'rgba(205,189,164,.35)' };
+  Chart.defaults.font.family = 'Carlito, "Liberation Sans", Helvetica, Arial, sans-serif';
+  Chart.defaults.color = '#8b7c6a';
+
+  const revenueLabels = {{ revenue_labels|tojson }};
+  const revenueValues = {{ revenue_values|tojson }};
+  const revCtx = document.getElementById('revenueChart');
+  if (revCtx && revenueLabels.length) {
+    const grad = revCtx.getContext('2d').createLinearGradient(0, 0, 0, 260);
+    grad.addColorStop(0, 'rgba(107,41,56,.22)');
+    grad.addColorStop(1, 'rgba(107,41,56,0)');
+    new Chart(revCtx, {
+      type: 'line',
+      data: { labels: revenueLabels, datasets: [{ label: '{{ t('Revenue (EGP)') }}', data: revenueValues, borderColor: wine, backgroundColor: grad, borderWidth: 2, fill: true, tension: .35, pointRadius: 0, pointHoverRadius: 4, pointBackgroundColor: wine }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => 'EGP ' + Number(c.parsed.y).toLocaleString() } } },
+        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid, ticks: { callback: v => v >= 1000 ? (v / 1000) + 'k' : v } } } }
+    });
+  }
+
+  const statusCtx = document.getElementById('statusChart');
+  if (statusCtx) new Chart(statusCtx, {
+    type: 'bar',
+    data: { labels: {{ status_labels|tojson }}, datasets: [{ data: {{ status_values|tojson }}, backgroundColor: wine, borderRadius: 4, maxBarThickness: 34 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid }, x: { grid: { display: false } } } }
+  });
+
+  const topCtx = document.getElementById('topChart');
+  if (topCtx && {{ top_labels|length }}) new Chart(topCtx, {
+    type: 'bar',
+    data: { labels: {{ top_labels|tojson }}, datasets: [{ data: {{ top_values|tojson }}, backgroundColor: green, borderRadius: 4, maxBarThickness: 18 }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid }, y: { grid: { display: false }, ticks: { callback: function (v) { const l = this.getLabelForValue(v); return l.length > 26 ? l.slice(0, 24) + '…' : l; } } } } }
+  });
+
+  const catCtx = document.getElementById('categoryChart');
+  if (catCtx) new Chart(catCtx, {
+    type: 'doughnut',
+    data: { labels: {{ category_labels|tojson }}, datasets: [{ data: {{ category_values|tojson }}, backgroundColor: ['#6b2938', '#35503f', '#b08d57', '#927d68', '#b7a58d', '#8a9a83', '#c7b9a5'], borderWidth: 2, borderColor: '#fffdf8' }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, padding: 12 } } } }
+  });
+})();
+</script>
+
+{% endblock %}

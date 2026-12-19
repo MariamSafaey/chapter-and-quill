@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% block title %}Transfer details · {{ config.STORE_NAME }}{% endblock %}{% block content %}
+<p class="eyebrow">ADMIN · PAYMENT</p>
+<h1 class="page-title">Bank transfer details</h1>
+<p class="muted">These are the account details a customer sees at checkout when they choose {{ transfer_label }}. Edit them here; no code change or deploy is needed.</p>
+
+{% if blocked %}
+<div class="placeholder-warning">
+  <strong>The transfer method is hidden at checkout.</strong>
+  <span>It only appears when every line below holds the shop's real value, because showing a customer an account number that is not the shop's is worse than not offering the method at all. Cash on delivery keeps working meanwhile.</span>
+  <span>Still blocking it: {{ blocked|join(', ') }}.</span>
+</div>
+{% elif live %}
+<div class="placeholder-ok">
+  <strong>Live at checkout.</strong>
+  <span>All five lines hold real values, so shoppers can choose bank transfer right now.</span>
+</div>
+{% endif %}
+
+<form method="post" class="checkout-form" style="max-width:640px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for key, setting_key, env_name, label in fields %}
+  <label>{{ label }}
+    <input name="{{ setting_key }}" value="{{ current[key] }}" maxlength="200">
+    <small>{% if current[key] and current[key].upper().startswith('PLACEHOLDER') %}Still a placeholder. {% endif %}Environment fallback: {{ env_name }}</small>
+  </label>
+  {% endfor %}
+  <label>Extra note for the customer (English)
+    <textarea name="transfer.instructions" rows="2" maxlength="500">{{ instructions }}</textarea>
+  </label>
+  <label>Extra note for the customer (Arabic)
+    <textarea name="transfer.instructions_ar" rows="2" maxlength="500" dir="rtl">{{ instructions_ar }}</textarea>
+  </label>
+  <label class="payment-option" style="margin-top:8px">
+    <input type="checkbox" name="transfer_enabled" value="1" {% if shown %}checked{% endif %}>
+    <span><strong>Show this payment method at checkout</strong><small>Uncheck to offer cash on delivery only, without deleting the details.</small></span>
+  </label>
+  <button class="btn btn-wine mt-2" style="justify-self:start">Save transfer details</button>
+  <a class="btn btn-outline-wine" href="{{ url_for('admin.dashboard') }}">Back to the dashboard</a>
+</form>
+{% endblock %}

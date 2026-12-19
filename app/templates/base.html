@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if lang == 'ar' else 'ltr' }}" style="background:#f6f1e6">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <style>
+    /* Paint the paper before any stylesheet arrives, so no navigation ever shows a white frame. */
+    html { background: #f6f1e6; color-scheme: light; }
+  </style>
+  <script>
+    /* If the last click was a route change, the sheet of paper is already over the page
+       at first paint, so the swap is never seen. Set before the first frame. */
+    try {
+      if (sessionStorage.getItem('cqSweep')) {
+        document.documentElement.setAttribute('data-sweep', '1');
+        sessionStorage.removeItem('cqSweep');
+      }
+    } catch (e) {}
+  </script>
+  <title>{% block title %}{{ config.STORE_NAME }} · Academic books, thoughtfully chosen{% endblock %}</title>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="description" content="Chapter & Quill is an academic bookshop: a considered collection of essential texts, delivered across Egypt with Cash on Delivery.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='7' fill='%236b2938'/%3E%3Ctext x='32' y='45' font-family='Georgia,Palatino,serif' font-size='34' fill='%23f6f1e6' text-anchor='middle'%3EQ%3C/text%3E%3C/svg%3E">
+  <meta property="og:title" content="{{ self.title() }}"><meta property="og:type" content="website">
+  {% block og_image %}<meta property="og:image" content="{{ url_for('static', filename='og/og-default.png', _external=True) }}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">{% endblock %}
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#6b2938">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/p052-regular.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/carlito-regular.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link href="{{ url_for('static', filename='vendor/bootstrap' ~ ('.rtl' if lang == 'ar' else '') ~ '.min.css') }}" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='design-pass.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='phase-one.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='phase-two.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/lenis.css') }}">
+  <script>if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("motion")</script>
+<script>
+  window.__AR = {{ ar_catalog|tojson }};
+  window.__CUR = "{{ 'ج.م' if lang == 'ar' else 'EGP' }}";
+  window.__DIR = "{{ 'rtl' if lang == 'ar' else 'ltr' }}";
+</script>
+
+  <script type="speculationrules">
+  {"prefetch":[{"where":{"or":[
+    {"href_matches":"/"},
+    {"href_matches":"/books*"},
+    {"href_matches":"/book/*"},
+    {"href_matches":"/privacy"},
+    {"href_matches":"/returns"},
+    {"href_matches":"/contact"},
+    {"href_matches":"/track-order"}
+  ]},"eagerness":"moderate"}]}
+  </script>
+</head>
+<body>
+<div class="cq-sweep" aria-hidden="true"></div>
+<nav class="navbar navbar-expand-lg bookstore-nav">
+  <div class="container">
+    <a class="navbar-brand" href="{{ url_for('main.home') }}"><span class="brand-line" dir="ltr">Chapter <em>&amp;</em> Quill</span><small>The academic bookshop</small></a>
+
+    <div class="nav-search" id="nav-search">
+      <span class="nav-search-icon" aria-hidden="true">⌕</span>
+      <input id="live-search" type="search" placeholder="Search title, author or ISBN" autocomplete="off"
+             aria-label="Search the catalogue" aria-expanded="false" aria-controls="search-pop">
+      <button class="nav-search-clear" type="button" aria-label="Clear search">×</button>
+      <div class="search-pop" id="search-pop" role="listbox" aria-label="Search results"></div>
+    </div>
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+
+    <div class="collapse navbar-collapse" id="nav">
+      <div class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+        <a class="nav-link" href="{{ url_for('main.set_language', code='en' if lang == 'ar' else 'ar') }}">{{ 'English' if lang == 'ar' else 'العربية' }}</a>
+        <a class="nav-link" href="{{ url_for('main.home') }}" {% if request.endpoint == 'main.home' %}aria-current="page"{% endif %}>{{ t("Home") }}</a>
+        <a class="nav-link" href="{{ url_for('main.books') }}" {% if request.endpoint in ('main.books', 'main.book_detail') %}aria-current="page"{% endif %}>{{ t("Books") }}</a>
+        <a class="nav-link" href="{{ url_for('lists.index') }}">{{ t("Reading lists") }}</a>
+        <a class="nav-link" href="{{ url_for('main.books') }}">{{ t("Departments") }}</a>
+        <a class="nav-link" href="{{ url_for('main.track_order') }}">{{ t("Track order") }}</a>
+        {% if current_user.is_authenticated %}
+          <a class="nav-link" href="{{ url_for('main.my_orders') }}">{{ t("My orders") }}</a>
+          <a class="nav-link" href="{{ url_for('main.wishlist') }}">{{ t("Wishlist") }}</a>
+          {% if current_user.is_admin %}<a class="nav-link" href="{{ url_for('admin.dashboard') }}">{{ t("Admin") }}</a>{% endif %}
+          <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link nav-link">{{ t("Sign out") }}</button></form>
+        {% else %}
+          <a class="nav-link" href="{{ url_for('auth.login') }}">{{ t("Sign in") }}</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <button class="bag-button" type="button" data-drawer-open aria-controls="bag-drawer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/></svg>
+      {{ t("Bag") }}
+      <span class="bag-count {% if not cart_summary.count %}is-empty{% endif %}" data-bag-count>{{ cart_summary.count }}</span>
+    </button>
+  </div>
+</nav>
+
+<main class="container py-4">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="alert alert-{{ category }} alert-dismissible fade show" role="status">{{ message }}<button class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div>
+      <div class="footer-brand" dir="ltr">Chapter &amp; Quill</div>
+      <small>A considered collection for curious minds.</small>
+      <div class="mt-3"><small>Cash on Delivery · Academic books · Delivered across Egypt</small></div>
+    </div>
+    <div class="footer-links">
+      <a href="{{ url_for('main.privacy_policy') }}">{{ t("Privacy") }}</a>
+      <a href="{{ url_for('main.returns_policy') }}">{{ t("Returns &amp; Exchanges")|safe }}</a>
+      <a href="{{ url_for('main.contact') }}">{{ t("Contact") }}</a>
+      <a href="{{ url_for('main.track_order') }}">{{ t("Track an order") }}</a>
+    </div>
+  </div>
+</footer>
+
+{# ---- bag drawer ---- #}
+<div class="drawer-scrim" data-drawer-close hidden></div>
+<aside class="drawer" id="bag-drawer" aria-label="Your book bag" aria-hidden="true">
+  <div class="drawer-head">
+    <h2>{{ t("Your book bag") }}</h2>
+    <button class="drawer-close" type="button" data-drawer-close aria-label="Close bag">×</button>
+  </div>
+  <div class="ship-meter {% if cart_summary.free_delivery %}is-free{% endif %}" id="ship-meter">
+    <p id="ship-copy">
+      {% if cart_summary.free_delivery %}
+        {{ t("Free delivery unlocked on this order.") }}
+      {% elif cart_summary.count %}
+        {{ t("Add {0} more for free delivery.").replace("{0}", money_cur(cart_summary.remaining)) }}
+      {% else %}
+        {{ t("Free delivery on orders over {0}.").replace("{0}", money_cur(cart_summary.threshold)) }}
+      {% endif %}
+    </p>
+    <div class="ship-track"><div class="ship-fill" id="ship-fill" style="width: {{ cart_summary.progress }}%"></div></div>
+  </div>
+  <div class="drawer-items" id="drawer-items">{% include "_drawer_items.html" %}</div>
+  <div class="drawer-foot">
+    <div class="row-line"><span>{{ t("Subtotal") }}</span><strong data-drawer-subtotal>EGP {{ cart_summary.subtotal|money }}</strong></div>
+    <div class="row-line total"><span>{{ t("Total") }}</span><strong data-drawer-total>EGP {{ cart_summary.subtotal|money }}</strong></div>
+    <a class="btn btn-wine" href="{{ url_for('main.checkout') }}">{{ t("Checkout") }}</a>
+    <small>Cash on Delivery · delivery priced at checkout</small>
+  </div>
+</aside>
+
+{# ---- quick view ---- #}
+<div class="qv-scrim" data-qv-close hidden></div>
+<div class="qv-modal" id="qv-modal" role="dialog" aria-modal="true" aria-label="Quick view" aria-hidden="true"></div>
+
+<a class="to-top" href="#" aria-label="Back to top">↑</a>
+
+<div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/gsap.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/ScrollTrigger.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/lenis.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/reactbits.js') }}" defer></script>
+<script src="{{ url_for('static', filename='motion.js') }}" defer></script>
+<script src="{{ url_for('static', filename='book-motion.js') }}" defer></script>
+<script src="{{ url_for('static', filename='phase-one.js') }}" defer></script>
+<script src="{{ url_for('static', filename='phase-two.js') }}" defer></script>
+<script src="{{ url_for('static', filename='store.js') }}" defer></script>
+</body>
+</html>

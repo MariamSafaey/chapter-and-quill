@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Reading lists") }} · {{ config.STORE_NAME }}{% endblock %}
+{% block content %}
+<h1 class="page-title">{{ t("Reading lists") }}</h1>
+<p class="lead-copy">Every book for a course, gathered in one place. Add the whole list in one tap.</p>
+<div class="row g-4 mt-2">
+  {% for rl in reading_lists %}
+  <div class="col-md-6 col-lg-4">
+    <a class="list-card" href="{{ url_for('lists.detail', slug=rl.slug) }}">
+      <span class="list-spread" aria-hidden="true">
+        {% for b in rl.books[:4] %}{% if b.cover_url %}<img src="{{ b.cover_url }}" alt="" loading="lazy" style="--n:{{ loop.index0 }}">{% endif %}{% endfor %}
+      </span>
+      <h3>{{ rl.title }}</h3>
+      <p class="muted">{{ count_str(rl.books|length, 'book') }} · {{ money_cur(total(rl)) }}</p>
+    </a>
+  </div>
+  {% else %}
+  <p class="muted">{{ t("No reading lists yet.") }}</p>
+  {% endfor %}
+</div>
+{% if current_user.is_authenticated and current_user.is_admin %}<p class="mt-4"><a href="{{ url_for('lists.manage') }}">Manage reading lists</a></p>{% endif %}
+{% endblock %}

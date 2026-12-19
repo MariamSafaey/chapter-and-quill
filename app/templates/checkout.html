@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Checkout · {{ config.STORE_NAME }}{% endblock %}
+{% block content %}
+<div class="catalog-head">
+  <div>
+    <p class="eyebrow">Almost yours</p>
+    <h1 class="page-title">Delivery details.</h1>
+    <p class="catalog-lead">Guest checkout is available. You do not need to create an account.</p>
+  </div>
+  <p class="catalog-count"><b>{{ count_str(items|length, 'title') }}</b>{{ t("In your bag") }}</p>
+</div>
+
+<div class="co-layout">
+  <div>
+    {% if not current_user.is_authenticated %}
+      <div class="checkout-choice mb-4"><strong>Checking out as a guest</strong><span>Already have an account? <a href="{{ url_for('auth.login', next=url_for('main.checkout')) }}">Sign in</a>.</span></div>
+    {% else %}
+      <div class="checkout-choice mb-4"><strong>Welcome back, {{ current_user.name }}.</strong><span>Your order and saved cart are linked to your account.</span></div>
+    {% endif %}
+
+    <form method="post" class="checkout-form co-form" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <fieldset class="co-section">
+        <legend><span class="co-step">01</span>{{ t("Contact") }}</legend>
+        <div class="co-grid">
+          <label>{{ t("Full name") }}<input name="customer_name" autocomplete="name" maxlength="120" value="{{ request.form.get('customer_name', current_user.name if current_user.is_authenticated else '') }}" required></label>
+          <label>{{ t("Mobile number") }}<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01XXXXXXXXX" maxlength="30" value="{{ request.form.get('phone', '') }}" required><small>Use an Egyptian mobile number starting with 01.</small></label>
+          <label class="span-2">{{ t("Email (optional)") }}<input name="email" type="email" autocomplete="email" maxlength="180" placeholder="name@example.com" value="{{ request.form.get('email', current_user.email if current_user.is_authenticated else '') }}"><small>We will send the order confirmation and a tracking link to this address.</small></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="co-section">
+        <legend><span class="co-step">02</span>{{ t("Delivery address") }}</legend>
+        <div class="co-grid">
+          <label>{{ t("Governorate") }}<input name="governorate" list="governorate-options" autocomplete="address-level1" placeholder="Choose or type your governorate" value="{{ request.form.get('governorate', selected_governorate) }}" required><datalist id="governorate-options">{% for g in governorates %}<option value="{{ g }}">{% endfor %}</datalist><small>Start typing to see matching governorates. Select the correct suggestion.</small></label>
+          <label>{{ t("City / area") }}<input name="city" maxlength="100" autocomplete="address-level2" value="{{ request.form.get('city', '') }}" placeholder="City, district, or area"></label>
+          <label class="span-2">{{ t("Full delivery address") }}<textarea name="address" autocomplete="street-address" maxlength="1000" placeholder="Building, street, area, nearest landmark" required rows="3">{{ request.form.get('address', '') }}</textarea></label>
+          <label class="span-2">{{ t("Delivery notes (optional)") }}<textarea name="notes" maxlength="500" rows="2" placeholder="Floor, apartment, landmark">{{ request.form.get('notes', '') }}</textarea></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="co-section">
+        <legend><span class="co-step">03</span>{{ t("Payment method") }}</legend>
+        <div class="pay-cards">
+          <label class="pay-card">
+            <input type="radio" name="payment_method" value="cod" checked required>
+            <span><strong>{{ t("Cash on Delivery") }}</strong><small>Pay the courier in cash when your order arrives.</small></span>
+          </label>
+          {% if transfer_enabled %}
+          <label class="pay-card">
+            <input type="radio" name="payment_method" value="transfer" required>
+            <span><strong>{{ transfer_label }}</strong><small>Transfer the total, then attach a photo or PDF of the receipt. We check it, then confirm your order.</small></span>
+          </label>
+          {% endif %}
+        </div>
+        {% if transfer_enabled %}
+        <div class="transfer-box" id="transfer-box" hidden>
+          <h4>Transfer the total to</h4>
+          <ul class="transfer-details">
+            {% for key, setting_key, env_name, label in transfer_fields %}
+              {% if transfer[key] %}<li><span>{{ label }}</span><strong dir="ltr">{{ transfer[key] }}</strong></li>{% endif %}
+            {% endfor %}
+          </ul>
+          {% if transfer_instructions %}<p class="muted">{{ transfer_instructions }}</p>{% endif %}
+          <label>Transfer receipt<input id="receipt-file" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf"><small>JPEG, PNG, WebP or PDF, up to {{ receipt_max_mb }} MB. Required when you pay by transfer.</small></label>
+        </div>
+        {% endif %}
+      </fieldset>
+
+      <div class="co-submit">
+        <button class="btn btn-wine">Confirm order</button>
+        <ul class="co-assure">
+          <li>{{ t("Cash on delivery") }}</li>
+          <li>{{ t("Delivered across all 27 governorates") }}</li>
+          <li>{{ t("Returns within 14 days") }}</li>
+        </ul>
+        <small class="co-terms">By confirming, you agree to our <a href="{{ url_for('main.returns_policy') }}">returns policy</a> and acknowledge our <a href="{{ url_for('main.privacy_policy') }}">privacy policy</a>.</small>
+      </div>
+    </form>
+  </div>
+
+  <aside class="order-summary">
+    <h3>{{ t("Order summary") }}</h3>
+    <div class="os-lines">
+      {% for item in items %}
+      <div class="os-line">
+        <span class="os-thumb">{% if item.book.cover_url %}<img src="{{ item.book.cover_url }}" alt="">{% endif %}</span>
+        <span class="os-title"><span class="os-qty">{{ item.quantity }} ×</span> {{ item.book.title }}</span>
+        <span class="os-amount">{{ money_cur(item.line_total) }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <hr>
+    <p><span>{{ t("Subtotal") }}</span><strong>{{ money_cur(subtotal) }}</strong></p>
+    <p><span>{{ t("Delivery") }}</span><strong id="delivery-fee">{% if free_delivery %}{{ t("Free") }}{% elif delivery_fee is not none %}{{ money_cur(delivery_fee) }}{% else %}{{ t("Select governorate") }}{% endif %}</strong></p>
+    <hr>
+    <h4><span>{{ t("Total") }}</span><strong id="order-total">{% if free_delivery %}{{ money_cur(subtotal) }}{% elif delivery_fee is not none %}{{ money_cur(subtotal + delivery_fee) }}{% else %}{{ t("Awaiting delivery rate") }}{% endif %}</strong></h4>
+    <div class="free-ship-note" id="free-ship-note" {% if not free_delivery %}hidden{% endif %}>Free delivery applied — this order is over EGP {{ free_threshold|money }}.</div>
+    <small>Orders cannot be placed until a verified delivery price is configured for the selected governorate. Free delivery applies to orders over EGP {{ free_threshold|money }}.</small>
+  </aside>
+</div>
+
+<script id="shipping-rates" type="application/json">{{ shipping_rates|tojson }}</script>
+<script>
+(() => {
+  const input = document.querySelector('input[name="governorate"]');
+  const feeNode = document.getElementById('delivery-fee');
+  const totalNode = document.getElementById('order-total');
+  const noteNode = document.getElementById('free-ship-note');
+  const rates = JSON.parse(document.getElementById('shipping-rates').textContent || '{}');
+  const subtotal = Number({{ '%.2f'|format(subtotal) }});
+  const threshold = Number({{ '%.2f'|format(free_threshold) }});
+  const fmt = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const AR = window.__AR || {};
+  const T = (text) => AR[text] || text;
+  const CUR = window.__CUR || 'EGP';
+  const money = (n) => (CUR === 'EGP' ? `EGP ${fmt(n)}` : `${fmt(n)} ${CUR}`);
+  if (!input || !feeNode || !totalNode) return;
+  const updateFee = () => {
+    const fee = rates[input.value];
+    const free = subtotal >= threshold;
+    if (free) {
+      feeNode.textContent = T('Free');
+      totalNode.textContent = money(subtotal);
+      if (noteNode) noteNode.hidden = false;
+      return;
+    }
+    if (noteNode) noteNode.hidden = true;
+    if (fee === undefined) {
+      feeNode.textContent = T('Rate unavailable');
+      totalNode.textContent = T('Awaiting delivery rate');
+    } else {
+      feeNode.textContent = money(fee);
+      totalNode.textContent = money(subtotal + Number(fee));
+    }
+  };
+  input.addEventListener('input', updateFee);
+  updateFee();
+})();
+</script>
+<script>
+(() => {
+  const box = document.getElementById('transfer-box');
+  if (!box) return;
+  const file = document.getElementById('receipt-file');
+  const radios = Array.from(document.querySelectorAll('input[name="payment_method"]'));
+  const sync = () => {
+    const chosen = document.querySelector('input[name="payment_method"]:checked');
+    const isTransfer = chosen && chosen.value === 'transfer';
+    box.hidden = !isTransfer;
+    if (file) file.required = isTransfer;
+  };
+  radios.forEach(r => r.addEventListener('change', sync));
+  sync();
+})();
+</script>
+{% endblock %}

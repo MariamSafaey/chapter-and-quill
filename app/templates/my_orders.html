@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}My orders · {{ config.STORE_NAME }}{% endblock %}{% block content %}
+<p class="eyebrow">YOUR READING ROOM</p><h1 class="page-title">Your orders.</h1>
+{% if orders %}<div class="orders-list">{% for order in orders %}<article class="order-card"><div class="d-flex justify-content-between flex-wrap gap-2"><div><strong>{{ order.order_number }}</strong><small class="d-block muted">{{ order.created_at|date }}</small></div><span class="status-pill">{{ order.status }}</span></div><div class="order-card-bottom"><span>{{ count_str(order.items|length, 'item') }} · {{ money_cur(order.total) }}</span><a href="{{ url_for('main.track_order') }}">Track order</a></div></article>{% endfor %}</div>{% else %}<p class="muted">No orders are linked to your account yet. Orders placed as a guest before signing in will not appear here.</p><a class="btn btn-wine" href="{{ url_for('main.books') }}">Browse books</a>{% endif %}
+{% endblock %}

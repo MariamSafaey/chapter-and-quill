@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import book_card with context %}
+{% block title %}{{ t("Page not found") }} · {{ config.STORE_NAME }}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ t("Wrong shelf") }}</p>
+<h1 class="page-title">{{ t("This page is not on our shelves.") }}</h1>
+<p class="lead-copy" style="max-width:56ch">{{ t("The link may be old, or the title may have moved. Search the catalogue, or start again from the collection.") }}</p>
+
+<form class="checkout-form" method="get" action="{{ url_for('main.books') }}" style="max-width:520px;margin-top:18px">
+  <label>{{ t("Search by title, author or ISBN") }}
+    <input name="q" type="search" placeholder="{{ t("Search the catalogue") }}" autocomplete="off">
+  </label>
+  <button class="btn btn-wine">{{ t("Search the catalogue") }}</button>
+</form>
+
+{% if picks %}
+<section style="margin-top:44px">
+  <p class="eyebrow">{{ t("From the shelves") }}</p>
+  <div class="row g-4 mt-1">
+    {% for book in picks %}<div class="col-6 col-md-3">{{ book_card(book, ratings.get(book.id)) }}</div>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<p style="margin-top:34px">
+  <a class="btn btn-outline-wine" href="{{ url_for('main.home') }}">{{ t("Back to the shop") }}</a>
+  <a href="{{ url_for('main.contact') }}" style="margin-inline-start:14px">{{ t("Contact the bookshop") }}</a>
+</p>
+{% endblock %}

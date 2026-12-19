@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Reading lists · Admin{% endblock %}
+{% block content %}
+<h1 class="page-title">Reading lists</h1>
+<form method="post" class="checkout-form" style="max-width:640px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="form-label">Title</label><input class="form-control mb-3" name="title" maxlength="160" required placeholder="Data Structures, year 2">
+  <label class="form-label">Short description (optional)</label><textarea class="form-control mb-3" name="description" rows="2"></textarea>
+  <label class="form-label">ISBNs, one per line or separated by commas</label><textarea class="form-control mb-3" name="isbns" rows="5" required></textarea>
+  <button class="btn btn-wine">Create list</button>
+</form>
+<h2 class="mt-5">Existing lists</h2>
+{% for rl in reading_lists %}
+<form method="post" class="d-flex align-items-center gap-3 py-2 border-bottom">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ rl.id }}">
+  <a href="{{ url_for('lists.detail', slug=rl.slug) }}" class="me-auto">{{ rl.title }} <span class="muted">· {{ rl.books|length }} books</span></a>
+  <button class="btn btn-outline-wine btn-sm" onclick="return confirm('Delete this reading list? The books stay in the catalogue.')">Delete</button>
+</form>
+{% else %}<p class="muted">No reading lists yet.</p>{% endfor %}
+{% endblock %}

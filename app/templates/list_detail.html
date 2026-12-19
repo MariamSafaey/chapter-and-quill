@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import book_card with context %}
+{% block title %}{{ reading_list.title }} · {{ config.STORE_NAME }}{% endblock %}
+{% block content %}
+<p class="eyebrow"><a href="{{ url_for('lists.index') }}">{{ t("Reading lists") }}</a></p>
+<h1 class="page-title">{{ reading_list.title }}</h1>
+{% if reading_list.description %}<p class="lead-copy">{{ reading_list.description }}</p>{% endif %}
+<div class="list-buy">
+  <div><strong>EGP {{ total|money }}</strong><small>{{ count_str(books|length, 'book') }}{% if available < books|length %} · {{ count_str(books|length - available, 'out of stock') }}{% endif %}</small><small>{{ t("Cash on Delivery · delivery priced at checkout") }}</small>{% if cart_summary.threshold and total|float >= cart_summary.threshold|float %}<small class="text-success">{{ t("Free delivery unlocked on this order.") }}</small>{% endif %}</div>
+  <button class="btn btn-wine" type="button" data-list-add="{{ reading_list.id }}" {% if not available %}disabled{% endif %}>{{ t("Add the whole list to your bag") }}</button>
+</div>
+<div class="row g-4 list-books">
+  {% for book in books %}<div class="col-6 col-md-3">{{ book_card(book, ratings.get(book.id)) }}</div>{% endfor %}
+</div>
+{% endblock %}

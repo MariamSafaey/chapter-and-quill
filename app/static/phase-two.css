@@ -1,0 +1,108 @@
+/* Chapter & Quill — motion phase two
+   4. The shelf responds: covers as loose proofs on a paper surface.
+   5. Paper transition on every route change.
+   6. Arabic type choreography, and prices that count in the right currency order.
+   Everything here is skipped or immediate under prefers-reduced-motion. */
+
+/* ---------- 4. the shelf ---------------------------------------------------- */
+
+/* Each card is a printed proof: the cover sits at its own slight angle on a sheet
+   of paper, and the whole surface drifts a few pixels as the scroll passes. */
+.shelf { --tilt-scale: 1; }
+
+.shelf .book-card .cover {
+  background: #fffdf8;
+  height: 300px;
+  width: var(--sheet-w, 100%);
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 10px;
+  border-color: var(--line);
+  rotate: calc(var(--tilt, 0deg) * var(--tilt-scale));
+  translate: 0 var(--drop, 0px);
+  z-index: 1;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 16px 26px -24px rgba(45, 33, 24, .55);
+  transition: box-shadow .5s cubic-bezier(.2, .7, .2, 1), border-color .5s ease,
+              rotate .55s cubic-bezier(.2, .7, .2, 1), translate .55s cubic-bezier(.2, .7, .2, 1);
+}
+/* the cover is printed on the sheet, not floating above it */
+.shelf .book-card .cover img { box-shadow: none; width: 100%; height: 100%; object-fit: contain; }
+.shelf .book-card:hover .cover img { transform: none; }
+
+/* the sheet underneath, peeking out at the opposite angle */
+.shelf .book-card::before {
+  content: ""; position: absolute; z-index: 0; pointer-events: none;
+  top: -3px; left: 50%; margin-left: calc(var(--sheet-w, 100%) / -2 + -5px);
+  width: calc(var(--sheet-w, 100%) + 10px); height: var(--cover-h, 262px);
+  background: #f1e8d6;
+  border: 1px solid var(--line);
+  box-shadow: 0 22px 34px -28px rgba(45, 33, 24, .6);
+  rotate: calc(var(--tilt, 0deg) * -1.7 * var(--tilt-scale));
+  translate: 0 calc(var(--drop, 0px) + 7px);
+  transition: rotate .55s cubic-bezier(.2, .7, .2, 1), translate .55s cubic-bezier(.2, .7, .2, 1);
+}
+
+/* picking a proof up: it straightens and lifts, the sheet stays behind */
+.shelf .book-card:hover .cover {
+  rotate: 0deg; translate: 0 calc(var(--drop, 0px) - 10px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 26px 34px -26px rgba(45, 33, 24, .55);
+}
+.shelf .book-card:hover::before { rotate: 0deg; translate: 0 calc(var(--drop, 0px) - 2px); }
+
+@media (max-width: 900px) {
+  .shelf .book-card .cover { height: 250px; }
+}
+@media (max-width: 700px) {
+  .shelf { --tilt-scale: .55; }
+  .shelf .book-card .cover { height: 220px; }
+  /* the price and the button share a narrow column: neither may break */
+  .shelf .book-card .card-foot { flex-wrap: nowrap; gap: 5px; }
+  .shelf .book-card .card-foot b { white-space: nowrap; font-size: 13px; }
+  .shelf .book-card .card-foot .btn-sm { padding: 8px 9px; font-size: 9.5px; letter-spacing: .05em; white-space: nowrap; }
+  .shelf .book-card::before { top: -2px; margin-left: calc(var(--sheet-w, 100%) / -2 + -4px); width: calc(var(--sheet-w, 100%) + 8px); }
+}
+
+/* ---------- 6. type choreography ------------------------------------------- */
+
+/* Words rise out of their own line. The wrapper keeps .22em of room below the
+   baseline so Arabic descenders are never clipped by the mask. */
+.rv-w {
+  display: inline-block; overflow: hidden; vertical-align: top;
+  padding-bottom: .22em; margin-bottom: -.22em;
+}
+.rv-i { display: inline-block; will-change: transform; }
+[dir="rtl"] .rv-i { letter-spacing: 0; }
+
+/* digits hold their width while a price counts */
+.price, .buy-bar strong, .rd-end-note, .rd-end-buy { font-variant-numeric: tabular-nums; }
+
+/* ---------- 5. paper transition -------------------------------------------- */
+
+/* Every route change is a sheet of paper. It rises over the page you are leaving,
+   hides the swap, and carries on up and away over the page you arrive on. The sheet
+   is a real element rather than a snapshot, so it is exactly the viewport and the
+   swap itself is never visible. (The root snapshot keeps phase one's quiet fade;
+   a book cover that carries into its page skips the sheet.) */
+.cq-sweep {
+  position: fixed; inset: 0; z-index: 9998; pointer-events: none;
+  background: var(--paper-2);
+  border-top: 1px solid var(--line-strong);
+  box-shadow: 0 -30px 44px -30px rgba(45, 33, 24, .62);
+  transform: translateY(100%);
+  will-change: transform;
+}
+html[data-sweep] .cq-sweep { transform: translateY(0); }
+.cq-sweep.is-covering {
+  transform: translateY(0) !important;
+  transition: transform 170ms cubic-bezier(.4, .05, .2, 1);
+}
+.cq-sweep.is-going {
+  transform: translateY(-100%) !important;
+  transition: transform 230ms cubic-bezier(.3, .6, .2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 1ms; }
+  .cq-sweep { display: none; }
+  .shelf .book-card .cover, .shelf .book-card::before { rotate: 0deg; translate: none; }
+}

@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% from "_macros.html" import book_card, stars with context %}
+{% block content %}
+
+<section class="hero row align-items-center g-5">
+  <div class="hero-rays" data-light-rays aria-hidden="true"></div>
+  <div class="col-lg-6">
+    <p class="eyebrow">The academic bookshop · Est. Cairo</p>
+    <h1>Every great journey<br>begins with a <em>book.</em></h1>
+    <p class="lead-copy">Essential academic texts, thoughtful references and the books that stay with you long after the semester ends — chosen one shelf at a time, delivered to your door.</p>
+    <div class="hero-actions">
+      <a class="btn btn-wine" data-star-border href="{{ url_for('main.books') }}">{{ t("Explore the collection") }}</a>
+      <a class="btn btn-ghost" href="#departments">{{ t("Browse departments") }}</a>
+    </div>
+    <p class="hero-note">Cash on Delivery · Free delivery over EGP {{ cart_summary.threshold|money }}</p>
+    <div class="hero-stats">
+      <div><strong>{{ catalogue_size }}</strong><small>Titles in the collection</small></div>
+      <div><strong>{{ categories|length }}</strong><small>{{ t("Departments") }}</small></div>
+      <div><strong>27</strong><small>Governorates delivered</small></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    {% set shelf = ((featured|list) + (bestsellers|list))|selectattr('cover_url')|unique(attribute='id')|list %}
+    {% if shelf|length >= 3 %}
+    <div class="hero-art hero-art--books">
+      <div class="book-stage" data-book-stage dir="ltr">
+        <div class="book-tilt">
+          <div class="hero-book" data-hero-book>
+            <span class="hero-book-shadow" aria-hidden="true"></span>
+            <div class="hero-book-inner">
+              <div class="hb-page">
+                <div class="hb-titlepage">
+                  <p class="hb-pub">{{ shelf[0].publisher or 'Chapter & Quill Editions' }}</p>
+                  <h2 class="hb-title">{{ shelf[0].title }}</h2>
+                  <p class="hb-author">{{ shelf[0].author }}</p>
+                  <span class="hb-rule" aria-hidden="true"></span>
+                  <a class="hb-link" href="{{ url_for('main.book_detail', book_id=shelf[0].id) }}">{{ t("Look at this book") }}</a>
+                  <p class="hb-imprint">Chapter &amp; Quill<br>Cairo</p>
+                </div>
+              </div>
+              <a class="hb-cover" href="{{ url_for('main.book_detail', book_id=shelf[0].id) }}" aria-label="{{ shelf[0].title }}">
+                <img src="{{ shelf[0].cover_url }}" alt="">
+                <i class="hb-cover-shade" aria-hidden="true"></i>
+                <i class="hb-cover-back" aria-hidden="true"><span>C&amp;Q</span></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="hero-art">
+      <div class="book-stack">THE ART OF<br>KNOWLEDGE<i>ACADEMIC EDITION</i></div>
+      <div class="book-small"></div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<div class="section-head" id="departments">
+  <div><p class="eyebrow">A place to begin</p><h2>{{ t("Browse by discipline") }}</h2></div>
+  <a href="{{ url_for('main.books') }}">{{ t("All books") }} →</a>
+</div>
+<div class="row g-3">
+  {% for c in categories %}
+  <div class="col-6 col-md-4 col-lg-3">
+    <a class="category-tile" href="{{ url_for('main.books', category=c.id) }}">{{ c.name }} <span>↗</span></a>
+  </div>
+  {% else %}
+  <p class="muted">Academic departments will appear here as the catalogue grows.</p>
+  {% endfor %}
+</div>
+
+<div class="section-head">
+  <div><p class="eyebrow">The latest additions</p><h2>{{ t("On the bookshelf") }}</h2></div>
+  <a href="{{ url_for('main.books') }}">View collection →</a>
+</div>
+<div class="row g-4">
+  {% for book in featured %}
+  <div class="col-6 col-md-3">{{ book_card(book, ratings.get(book.id)) }}</div>
+  {% else %}
+  <p class="muted">Your first titles will appear here once added by the shop administrator.</p>
+  {% endfor %}
+</div>
+
+<div class="section-head">
+  <div><p class="eyebrow">Why readers choose us</p><h2>{{ t("A bookshop that answers") }}</h2></div>
+</div>
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="chart-panel">
+      <p class="eyebrow">01 · Curated</p>
+      <h2>Chosen by discipline</h2>
+      <p class="muted mt-2 mb-0">Every title is picked for a course or a shelf, not for a bestseller list. Seven departments, one standard.</p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="chart-panel">
+      <p class="eyebrow">02 · Cash on Delivery</p>
+      <h2>Pay when it arrives</h2>
+      <p class="muted mt-2 mb-0">No card needed. Confirm your order, and pay the courier in cash at your door.</p>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="chart-panel">
+      <p class="eyebrow">03 · Tracked</p>
+      <h2>Order number, always</h2>
+      <p class="muted mt-2 mb-0">Every order carries a number and a phone check, so you can follow it from confirmation to delivery.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section-head">
+  <div><p class="eyebrow">Major works</p><h2>{{ t("The reference shelf") }}</h2></div>
+  <a href="{{ url_for('main.books', sort='price_desc') }}">See all →</a>
+</div>
+<div class="row g-4">
+  {% for book in bestsellers %}
+  <div class="col-6 col-md-3">{{ book_card(book, ratings.get(book.id)) }}</div>
+  {% endfor %}
+</div>
+
+{% if recent %}
+<div class="section-head"><h2>{{ t("Pick up where you left off") }}</h2></div>
+<div class="row g-4">
+  {% for book in recent %}<div class="col-6 col-md-3">{{ book_card(book, ratings.get(book.id)) }}</div>{% endfor %}
+</div>
+{% endif %}
+
+<div class="section-head"><h2>{{ t("Questions, answered") }}</h2></div>
+<div class="faq">
+  <details><summary>{{ t("How do I pay?") }}</summary><p>{{ t("In cash, when the courier delivers your order.") }}</p></details>
+  <details><summary>{{ t("Is delivery free?") }}</summary><p>Yes, on orders of EGP {{ cart_summary.threshold|money }} or more. Below that, the fee depends on your governorate.</p></details>
+  <details><summary>{{ t("Where is my order?") }}</summary><p><a href="{{ url_for('main.track_order') }}">Track it</a> with your order number and phone number.</p></details>
+  <details><summary>{{ t("Can I return a book?") }}</summary><p>See our <a href="{{ url_for('main.returns_policy') }}">returns and exchanges policy</a>.</p></details>
+</div>
+
+{% endblock %}

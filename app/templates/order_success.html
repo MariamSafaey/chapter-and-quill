@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block title %}Order received · {{ config.STORE_NAME }}{% endblock %}{% block content %}
+<div class="success-panel">
+  <p class="eyebrow">ORDER RECEIVED</p>
+  {% if receipt %}
+  <h1 class="page-title">Thank you, we have your receipt.</h1>
+  <p>Your transfer receipt arrived with the order. We will check it and confirm the order{% if mail_configured %}, and you will get an email the moment it is approved{% endif %}.</p>
+  <p class="muted">Keep this order number. You will need it together with your phone number to follow the order.</p>
+  <h3>{{ order.order_number }}</h3>
+  <p>Total transferred: <strong>EGP {{ order.total|money }}</strong></p>
+  <p class="tracking-line"><span>Receipt</span><strong>{{ receipt.original_name }}</strong></p>
+  <a class="btn btn-outline-wine" href="{{ url_for('main.view_receipt', public_id=receipt.public_id) }}" target="_blank" rel="noopener">View the receipt you sent</a>
+  <a class="btn btn-wine" href="{{ url_for('main.view_order', order_number=order.order_number) }}">Follow this order</a>
+  {% else %}
+  <h1 class="page-title">A new chapter awaits.</h1>
+  <p>Your Cash on Delivery order has been placed successfully.</p>
+  <p class="muted">Keep this order number. You will need it together with your phone number to check its status.</p>
+  {% if order.email %}{% if email_sent %}<p class="muted">A confirmation email is on its way to {{ order.email }}.</p>{% endif %}{% endif %}
+  <h3>{{ order.order_number }}</h3>
+  <p>Total due on delivery: <strong>EGP {{ order.total|money }}</strong></p>
+  <a class="btn btn-wine" href="{{ url_for('main.track_order') }}">Track this order</a>
+  {% endif %}
+  <a class="btn btn-outline-wine" href="{{ url_for('main.home') }}">Return to the bookshop</a>
+</div>
+{% endblock %}
