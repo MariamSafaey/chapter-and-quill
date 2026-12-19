@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "python build_vercel.py",
+  "functions": {
+    "wsgi.py": {
+      "maxDuration": 60,
+      "memory": 1024,
+      "excludeFiles": "{.venv/**,venv/**,instance/**,tools/**,public/**,**/__pycache__/**,**/*.pyc,*.md,*.zip,backup/**}"
+    },
+    "api/index.py": {
+      "maxDuration": 60,
+      "memory": 1024,
+      "excludeFiles": "{.venv/**,venv/**,instance/**,tools/**,public/**,**/__pycache__/**,**/*.pyc,*.md,*.zip,backup/**}"
+    }
+  },
+  "headers": [
+    {
+      "source": "/static/fonts/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/static/vendor/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ]
+}

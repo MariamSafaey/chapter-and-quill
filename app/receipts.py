@@ -12,6 +12,7 @@ Security lives here, in one place:
   never rendered as HTML.
 """
 import hashlib
+import logging
 import os
 import uuid
 
@@ -19,6 +20,8 @@ from flask import current_app
 
 from app import db
 from app.models import PaymentReceipt
+
+log = logging.getLogger(__name__)
 
 # What we accept, and the extension we give it on disk (never the client's).
 ALLOWED = {
@@ -31,8 +34,19 @@ IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
 def max_bytes():
+    """The size cap, as configured for this app.
+
+    It comes from the app config so the number shown on the page is the number
+    the upload is checked against (a serverless host sets a smaller default).
+    """
     try:
-        megabytes = float(os.getenv("RECEIPT_MAX_MB", "8"))
+        configured = current_app.config.get("RECEIPT_MAX_MB")
+    except RuntimeError:                 # outside an application context
+        configured = None
+    if configured is None:
+        configured = os.getenv("RECEIPT_MAX_MB", "8")
+    try:
+        megabytes = float(configured)
     except (TypeError, ValueError):
         megabytes = 8.0
     return int(megabytes * 1024 * 1024)
@@ -84,6 +98,58 @@ def validate(file_storage):
     return blob, mime, name, None
 
 
+# A phone photo of a receipt is 3-6 MB and only has to be readable; anything
+# over this is re-encoded before it is stored.
+SHRINK_ABOVE = 1_200_000
+MAX_EDGE = 1800
+QUALITIES = (0.85, 0.70, 0.55)
+
+
+def shrink(blob, mime):
+    """Make a large photo smaller before it is stored. Returns (blob, mime).
+
+    A hosted database pays for every byte, and a serverless host caps the whole
+    request body, so a 5 MB camera photo is worth re-encoding to a readable
+    ~600 KB JPEG. PDFs are never touched, a small image is never touched, and
+    any failure returns the original bytes: the receipt must always be kept.
+    """
+    if mime not in IMAGE_TYPES or len(blob) <= SHRINK_ABOVE:
+        return blob, mime
+    try:
+        import io as _io
+
+        from PIL import Image
+
+        with Image.open(_io.BytesIO(blob)) as image:
+            image.load()
+            if image.mode in ("RGBA", "LA", "P"):
+                rgba = image.convert("RGBA")
+                flat = Image.new("RGB", rgba.size, (255, 255, 255))
+                flat.paste(rgba, mask=rgba.split()[-1])
+                image = flat
+            elif image.mode != "RGB":
+                image = image.convert("RGB")
+            longest = max(image.size)
+            if longest > MAX_EDGE:
+                scale = MAX_EDGE / float(longest)
+                image = image.resize(
+                    (max(1, round(image.width * scale)), max(1, round(image.height * scale))),
+                    Image.LANCZOS,
+                )
+            for quality in QUALITIES:
+                buffer = _io.BytesIO()
+                # Pillow takes 0-100, and refuses a float.
+                image.save(buffer, format="JPEG", quality=int(quality * 100), optimize=True)
+                data = buffer.getvalue()
+                if len(data) < len(blob):
+                    return data, "image/jpeg"
+    except Exception as error:
+        # A receipt that cannot be re-encoded is still a receipt, but say so in
+        # the log: a silent failure here would let photos fill the database.
+        log.warning("receipt photo was not re-encoded: %s", error)
+    return blob, mime
+
+
 def store(order, blob, mime, original_name):
     """Keep the file in the database, under a name we choose, and record it.
 
@@ -91,6 +157,7 @@ def store(order, blob, mime, original_name):
     a host that redeploys or restarts has no disk to keep them on, and a receipt
     is the one file in this shop that cannot be regenerated.
     """
+    blob, mime = shrink(blob, mime)
     receipt = PaymentReceipt(
         public_id=uuid.uuid4().hex,
         order_id=order.id,

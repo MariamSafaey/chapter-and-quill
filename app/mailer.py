@@ -80,6 +80,10 @@ def mail_enabled():
 
 
 def _run_in_background():
+    """A serverless host freezes the instance when the response is sent, so a
+    background thread would never finish: there the mail goes out inline."""
+    if os.getenv("VERCEL"):
+        return False
     return _env("MAIL_ASYNC", "1").lower() not in ("0", "false", "no", "off")
 
 

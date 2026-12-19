@@ -1,6 +1,6 @@
 # Chapter & Quill — customer-readiness upgrade
 
-A single-store academic bookstore built with Flask, SQLAlchemy, Flask-Login and Flask-WTF. SQLite by default for local work, Postgres in a deploy (see **DEPLOY.md** for the Render + Neon steps: build command, start command and every environment variable). The storefront keeps the classic editorial design and supports Cash on Delivery and bank transfer.
+A single-store academic bookstore built with Flask, SQLAlchemy, Flask-Login and Flask-WTF. SQLite by default for local work, Postgres in a deploy (see **DEPLOY.md** for the Vercel + Neon steps: what Vercel runs, and every environment variable). The storefront keeps the classic editorial design and supports Cash on Delivery and bank transfer.
 
 ## Features
 - Homepage, catalogue, search by title/author/ISBN, department filtering, price sorting, and 12-book pagination.
@@ -24,7 +24,7 @@ A single-store academic bookstore built with Flask, SQLAlchemy, Flask-Login and 
 6. Run `python bootstrap.py` once to create the tables, the catalogue and the admin account.
 7. Run `python run.py` and open `http://127.0.0.1:5000`.
 
-To run it the way a host does (Postgres, gunicorn, no debug): set `DATABASE_URL`, `APP_ENV=production` and a real `SECRET_KEY`, then `python bootstrap.py && gunicorn wsgi:app`. DEPLOY.md has the full list.
+To run it the way the host does (Postgres, no debug): set `DATABASE_URL`, `APP_ENV=production` and a real `SECRET_KEY`, then `python bootstrap.py && python -c "from wsgi import app; app.run(port=5000)"`, or simply import `wsgi.app`. On Vercel there is no start command at all: `wsgi.py` is the entrypoint Vercel loads and the database prepares itself on the first request. DEPLOY.md has the full list.
 
 ## Delivery configuration — required before launch
 `SHIPPING_RATES_JSON` accepts a JSON object whose keys are the canonical English governorate names shown at checkout and whose values are courier fees in EGP. Example shape (replace values with your courier's actual quote):
@@ -126,6 +126,7 @@ Receipts are handled carefully:
 ## Where data lives
 - The database (SQLite locally, Postgres in a deploy) holds the catalogue, accounts, carts, orders, settings and the transfer receipts themselves (`payment_receipt.data`, a bytea column). Nothing a customer needs survives only on the server's disk, so a host that wipes its filesystem on deploy loses nothing.
 - `instance/` is local state only: the SQLite file. A deploy does not need it.
+- `public/static` is generated from `app/static` by `build_vercel.py` at deploy time, so Vercel's CDN serves the fonts, CSS, JS and covers without waking the Python function. `app/static` stays the only source of truth; if the copy is missing, Flask serves `/static` itself.
 - `RECEIPT_UPLOAD_DIR` is read only for receipts uploaded before the bytes moved into the database.
 
 ## External assets

@@ -1,10 +1,12 @@
+# Exactly what the app imports at runtime. Vercel installs this list for the
+# function; keep it to what the shop actually needs.
 Flask>=3.0
 Flask-SQLAlchemy>=3.1
 Flask-Login>=0.6
 Flask-WTF>=1.2
 email-validator>=2.1
 python-dotenv>=1.0
-# Postgres driver: what a hosted database (Neon, Render Postgres) needs.
+# Postgres driver for the Neon database.
 psycopg2-binary>=2.9
-# The production web server. The Flask dev server is never used on a host.
-gunicorn>=22.0
+# Re-encodes an oversized receipt photo before it is stored.
+Pillow>=10.0

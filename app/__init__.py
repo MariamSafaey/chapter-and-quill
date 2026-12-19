@@ -10,6 +10,9 @@ from flask_wtf.csrf import CSRFProtect
 from dotenv import load_dotenv
 
 _APP_ENV = (os.getenv("APP_ENV") or "").strip().lower()
+# Vercel sets VERCEL=1 inside its functions. The filesystem there is read-only
+# apart from /tmp, and every request may hit a fresh instance.
+ON_VERCEL = bool(os.getenv("VERCEL"))
 if _APP_ENV in ("production", "prod"):
     # A hosted deploy reads its configuration from the environment it was given,
     # and nothing else: a stray .env file in the folder must never be able to
@@ -35,7 +38,12 @@ def database_uri():
         return "sqlite:///chapter_quill.db"
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
-    if url.startswith("postgresql://") and "sslmode=" not in url:
+    if url.startswith("postgresql://"):
+        # Name the driver explicitly. SQLAlchemy 2.1 defaults `postgresql://` to
+        # psycopg (v3) and 2.0 defaults to psycopg2, so leaving it implicit makes
+        # the deploy depend on which library happens to be installed.
+        url = "postgresql+psycopg2://" + url[len("postgresql://"):]
+    if url.startswith("postgresql") and "sslmode=" not in url:
         parts = urlsplit(url)
         host = (parts.hostname or "").lower()
         local = host in ("", "localhost", "127.0.0.1", "::1") or "host=/" in (parts.query or "")
@@ -69,6 +77,11 @@ def create_app():
         )
     app.config["SECRET_KEY"] = secret_key or "dev-only-change-me"
     app.config["SQLALCHEMY_DATABASE_URI"] = database_uri()
+    if ON_VERCEL and not app.config["SQLALCHEMY_DATABASE_URI"].startswith(("postgresql", "postgres")):
+        raise RuntimeError(
+            "DATABASE_URL must be the Postgres (Neon) connection string: Vercel has no "
+            "writable disk, so a SQLite file cannot survive a request."
+        )
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     if app.config["SQLALCHEMY_DATABASE_URI"].startswith("postgresql"):
         # A hosted database drops idle connections: Neon suspends the compute,
@@ -86,12 +99,18 @@ def create_app():
     app.config["CONTACT_ADDRESS"] = os.getenv("CONTACT_ADDRESS", "")
     # A receipt upload must not be able to fill the disk or the request body:
     # the per-file limit is enforced in app/receipts.py, this caps the request.
+    # Vercel rejects a request body over 4.5 MB before the app sees it, so the
+    # default there is smaller than on a normal server.
+    default_receipt_mb = "4" if ON_VERCEL else "8"
     try:
-        receipt_mb = float(os.getenv("RECEIPT_MAX_MB", "8"))
+        receipt_mb = float(os.getenv("RECEIPT_MAX_MB", default_receipt_mb))
     except ValueError:
-        receipt_mb = 8.0
+        receipt_mb = float(default_receipt_mb)
     app.config["RECEIPT_MAX_MB"] = receipt_mb
-    app.config["MAX_CONTENT_LENGTH"] = int((receipt_mb + 2) * 1024 * 1024)
+    # A little room for the other form fields; the file itself is capped in
+    # app/receipts.py. Kept tight because a serverless host caps the whole
+    # request body (Vercel: 4.5 MB) before the app ever sees it.
+    app.config["MAX_CONTENT_LENGTH"] = int((receipt_mb + 0.4) * 1024 * 1024)
     app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -260,6 +279,9 @@ def create_app():
         _transfer.seed_placeholders()
         db.session.commit()
         schema_layer.ensure_admin(db)
+        # A fresh database comes up with the catalogue; an existing one is
+        # never touched. See app/schema.py.
+        schema_layer.ensure_catalogue(db)
 
     @app.get("/healthz")
     def healthz():

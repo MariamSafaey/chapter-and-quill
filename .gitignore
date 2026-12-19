@@ -19,3 +19,6 @@ instance/
 .DS_Store
 .idea/
 .vscode/
+
+# Generated at deploy time by build_vercel.py
+public/
